@@ -75,9 +75,34 @@ const usuariosPorEmail = cache(async (): Promise<Map<string, string>> => {
   return mapa;
 });
 
+/**
+ * Em que mentoria cada mentorada está, por ID.
+ *
+ * Antes a sessão trazia isso num rollup próprio, que saiu no remodelamento de
+ * nov/2026. Quem sabe o produto é a mentorada, então a resposta vem dela. A
+ * carteira é cacheada por requisição, então isto não custa uma ida a mais ao
+ * Notion.
+ */
+const semTracos = (id: string) => id.replace(/-/g, '');
+
+async function mentoriaPorMentorada(): Promise<Map<string, string>> {
+  const { carteiraDaTutora } = await import('./carteira');
+  const carteira = await carteiraDaTutora().catch(() => []);
+  return new Map(carteira.map((m) => [semTracos(m.id), m.mentoria]));
+}
+
+/** A mentoria da primeira mentorada ligada à sessão. */
+function mentoriaDa(p: NotionPage, mapa: Map<string, string>): string {
+  for (const id of relationIds(p, TUTORIA.mentorada)) {
+    const achada = mapa.get(semTracos(id));
+    if (achada) return achada;
+  }
+  return '';
+}
+
 /** As sessões realizadas dela, pela relation `Tutoras`. */
 export async function tutoriasDaTutora(tutoraPageId: string | null): Promise<Tutoria[]> {
-  const linhas = await todasRealizadas();
+  const [linhas, mentorias] = await Promise.all([todasRealizadas(), mentoriaPorMentorada()]);
 
   // Sem página na base Tutoras não há recorte possível: quem administra e não
   // dá tutoria vê o controle inteiro, que é o que ela precisa acompanhar.
@@ -91,7 +116,7 @@ export async function tutoriasDaTutora(tutoraPageId: string | null): Promise<Tut
       mentoradaIds: relationIds(p, TUTORIA.mentorada),
       tutoraIds: relationIds(p, TUTORIA.tutoras),
       tema: texto(p, TUTORIA.tema),
-      mentoria: texto(p, TUTORIA.mentoria),
+      mentoria: mentoriaDa(p, mentorias),
     }))
     .sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''));
 }
@@ -116,7 +141,7 @@ const todasARealizar = cache(async (): Promise<NotionPage[]> => {
  * marcada entram no fim: são as que faltam agendar.
  */
 export async function proximasDaTutora(tutoraPageId: string | null): Promise<TutoriaAgendada[]> {
-  const linhas = await todasARealizar();
+  const [linhas, mentorias] = await Promise.all([todasARealizar(), mentoriaPorMentorada()]);
 
   return linhas
     .filter((p) => tutoraPageId === null || relationIds(p, TUTORIA.tutoras).includes(tutoraPageId))
@@ -129,7 +154,7 @@ export async function proximasDaTutora(tutoraPageId: string | null): Promise<Tut
       mentoradaIds: relationIds(p, TUTORIA.mentorada),
       tutoraIds: relationIds(p, TUTORIA.tutoras),
       tema: texto(p, TUTORIA.tema),
-      mentoria: texto(p, TUTORIA.mentoria),
+      mentoria: mentoriaDa(p, mentorias),
     }))
     .sort((a, b) => (a.data ?? '9999').localeCompare(b.data ?? '9999'));
 }

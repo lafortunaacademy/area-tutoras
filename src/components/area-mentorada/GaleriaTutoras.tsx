@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import type { TutoraDoHub } from '@/lib/notion/hub';
 import type { BlocoSimples } from '@/lib/notion/blocks';
 import { BlocosNotion } from '@/components/BlocosNotion';
@@ -22,9 +22,20 @@ function buscarTutora(id: string): Promise<BlocoSimples[]> {
 }
 
 /**
- * A galeria "Tutorias do HUB", só para ver: um mosaico com todas as tutoras,
- * que quebra em linhas (nada de rolar para o lado), e um filtro por área
- * (Áreas/Especialidades). Cada cartão abre por cima da página.
+ * A galeria "Tutorias do HUB": um mosaico de retratos e, abaixo dele, a página
+ * da tutora escolhida.
+ *
+ * O conteúdo aparece no lugar, e não numa janela por cima. Janela tapa a
+ * grade, prende a rolagem e obriga a fechar para comparar duas tutoras; aqui a
+ * mentorada clica numa, lê, clica na seguinte e segue comparando, com o
+ * mosaico sempre à vista.
+ *
+ * No mosaico vai só o retrato quadrado e o nome. As áreas de cada uma saíram
+ * dali: com uma, duas ou quatro etiquetas por pessoa, cada cartão ficava de
+ * uma altura e a grade saía torta. Quem procura por área tem o filtro acima, e
+ * as áreas continuam escritas no painel de baixo.
+ *
+ * Enquanto ninguém escolhe ninguém, não há nada embaixo.
  */
 export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
   const [aberta, setAberta] = useState<TutoraDoHub | null>(null);
@@ -59,32 +70,70 @@ export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
         })}
       </div>
 
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
-        {visiveis.map((t) => (
-          <li key={t.id}>
-            <button
-              type="button"
-              onClick={() => setAberta(t)}
-              onMouseEnter={() => void buscarTutora(t.id).catch(() => {})}
-              onFocus={() => void buscarTutora(t.id).catch(() => {})}
-              className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-borda bg-superficie text-left transition hover:border-marca hover:shadow-[var(--sombra)]"
-            >
-              <Foto tutora={t} className="h-28 w-full transition group-hover:brightness-105" carregar="lazy" />
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-2.5">
-                <p className="text-[12.5px] font-medium leading-tight">{t.nome}</p>
-                <Etiquetas itens={t.especialidades} />
-              </div>
-            </button>
-          </li>
-        ))}
+      {/* Quatro por fileira: com doze tutoras fecham três fileiras cheias. */}
+      <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {visiveis.map((t) => {
+          const escolhida = aberta?.id === t.id;
+          return (
+            <li key={t.id}>
+              <button
+                type="button"
+                // Clicar de novo em quem já está aberta fecha: é o caminho de
+                // volta sem precisar de um botão de fechar.
+                onClick={() => setAberta(escolhida ? null : t)}
+                onMouseEnter={() => void buscarTutora(t.id).catch(() => {})}
+                onFocus={() => void buscarTutora(t.id).catch(() => {})}
+                aria-pressed={escolhida}
+                aria-controls="tutora-escolhida"
+                className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
+                  escolhida
+                    ? 'border-marca bg-marca-suave'
+                    : 'border-borda bg-superficie hover:border-marca hover:bg-fundo'
+                }`}
+              >
+                {/* Retrato pequeno e redondo, do tamanho de um avatar. A foto
+                    aqui identifica; quem quiser olhar o rosto abre o painel. */}
+                <Foto
+                  tutora={t}
+                  className="size-11 shrink-0 rounded-full"
+                  carregar="lazy"
+                  posicao="object-[center_30%]"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className={`truncate text-sm leading-tight ${escolhida ? 'font-semibold text-marca' : 'font-medium'}`}>
+                    {t.nome}
+                  </p>
+                  {/* As áreas em uma linha de texto, e não em etiquetas: quem
+                      tem quatro delas esticava o cartão e torcia a grade. */}
+                  <p className="mt-1 truncate text-[11.5px] leading-tight text-texto-suave">
+                    {t.especialidades.join(' · ') || 'área a definir'}
+                  </p>
+                </div>
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
-      {aberta ? <Cartao tutora={aberta} aoFechar={() => setAberta(null)} /> : null}
+      <div id="tutora-escolhida" aria-live="polite">
+        {aberta ? <Detalhe key={aberta.id} tutora={aberta} /> : null}
+      </div>
     </>
   );
 }
 
-function Foto({ tutora, className, carregar }: { tutora: TutoraDoHub; className: string; carregar?: 'lazy' | 'eager' }) {
+function Foto({
+  tutora,
+  className,
+  carregar,
+  posicao = 'object-[center_40%]',
+}: {
+  tutora: TutoraDoHub;
+  className: string;
+  carregar?: 'lazy' | 'eager';
+  /** Onde fica o recorte. Quanto mais fechado o quadro, mais alto o rosto precisa estar. */
+  posicao?: string;
+}) {
   // A foto vem do armazenamento (rápida). Na primeira vez ela ainda não existe
   // lá: o erro de carregamento troca para a rota do app, que gera e guarda.
   const [endereco, setEndereco] = useState(tutora.foto);
@@ -99,7 +148,7 @@ function Foto({ tutora, className, carregar }: { tutora: TutoraDoHub; className:
       loading={carregar}
       decoding="async"
       onError={() => setEndereco(tutora.fotoDeReserva)}
-      className={`${className} object-cover object-[center_40%]`}
+      className={`${className} object-cover ${posicao}`}
     />
   ) : (
     <span aria-hidden className={`${className} display flex items-center justify-center bg-marca-suave text-3xl text-marca`}>
@@ -108,24 +157,19 @@ function Foto({ tutora, className, carregar }: { tutora: TutoraDoHub; className:
   );
 }
 
-function Etiquetas({ itens, suave }: { itens: string[]; suave?: boolean }) {
-  if (itens.length === 0) return null;
-  return (
-    <ul className="flex min-w-0 flex-wrap gap-1">
-      {itens.map((i) => (
-        <li
-          key={i}
-          title={i}
-          className={`max-w-full rounded px-1 py-px text-[10.5px] leading-snug break-words hyphens-auto ${suave ? 'bg-superficie-2 text-texto-suave' : 'bg-marca-suave text-marca'}`}
-        >
-          {i}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Cartao({ tutora, aoFechar }: { tutora: TutoraDoHub; aoFechar: () => void }) {
+/**
+ * A página da tutora, aberta abaixo do mosaico.
+ *
+ * Abre com o nome e nada mais: o retrato e a área estão no cartão de cima, que
+ * fica marcado enquanto este painel está aberto.
+ *
+ * O conteúdo é o da página dela no controle, com o cardápio no meio: a tabela
+ * que vive lá dentro vem inteira, com as mesmas colunas. Objetivo da tutoria e
+ * entregáveis ficam de fora, que é combinação interna.
+ */
+function Detalhe({ tutora }: { tutora: TutoraDoHub }) {
+  // Montado com `key` na tutora: cada escolha é um painel novo, e por isso o
+  // estado abaixo começa vazio sem ninguém precisar limpá-lo.
   const [blocos, setBlocos] = useState<BlocoSimples[] | null>(null);
   const [erro, setErro] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
@@ -140,62 +184,28 @@ function Cartao({ tutora, aoFechar }: { tutora: TutoraDoHub; aoFechar: () => voi
     };
   }, [tutora.id]);
 
+  // Quem clica num retrato da última fileira não vê o painel sem rolar. O
+  // deslize é suave e só desce o necessário.
   useEffect(() => {
-    const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') aoFechar();
-    };
-    document.addEventListener('keydown', aoTeclar);
-    const antes = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    caixa.current?.focus();
-    return () => {
-      document.removeEventListener('keydown', aoTeclar);
-      document.body.style.overflow = antes;
-    };
-  }, [aoFechar]);
+    caixa.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [tutora.id]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={tutora.nome} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8">
-      <button
-        type="button"
-        aria-label="Fechar"
-        onClick={aoFechar}
-        className="absolute inset-0 cursor-default bg-texto/35 backdrop-blur-[2px]"
-      />
+    <div ref={caixa} className="mt-4 scroll-mt-6 rounded-xl border border-borda bg-fundo p-5">
+      {/* Só o nome. O retrato e a área já estão no cartão logo acima, que fica
+          marcado enquanto este painel está aberto: repetir os três aqui era
+          dizer a mesma coisa duas vezes em dois centímetros de tela. */}
+      <p className="display text-xl leading-tight">{tutora.nome}</p>
 
-      <div
-        ref={caixa}
-        tabIndex={-1}
-        className="relative flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-borda bg-superficie shadow-[var(--sombra)] outline-none"
-      >
-        <div className="flex items-start gap-4 border-b border-borda px-6 py-4">
-          <Foto tutora={tutora} className="size-16 shrink-0 rounded-xl" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <p className="display text-xl leading-tight">{tutora.nome}</p>
-            <Etiquetas itens={tutora.especialidades} />
-            {tutora.legendaEntregaveis ? <p className="text-xs text-texto-suave">{tutora.legendaEntregaveis}</p> : null}
-            <Etiquetas itens={tutora.topicos} suave />
-          </div>
-          <button
-            type="button"
-            onClick={aoFechar}
-            aria-label="Fechar"
-            className="-mr-1 shrink-0 rounded-lg p-1.5 text-texto-suave transition hover:bg-superficie-2 hover:text-texto"
-          >
-            <X aria-hidden size={16} />
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-          {!blocos && !erro ? (
-            <p className="flex items-center gap-2 text-sm text-texto-suave">
-              <Loader2 aria-hidden size={14} className="animate-spin" />
-              Carregando…
-            </p>
-          ) : null}
-          {erro ? <p className="text-sm text-parado">Não foi possível carregar agora.</p> : null}
-          {blocos ? <BlocosNotion blocos={blocos} /> : null}
-        </div>
+      <div className="mt-4 border-t border-borda pt-4">
+        {!blocos && !erro ? (
+          <p className="flex items-center gap-2 text-sm text-texto-suave">
+            <Loader2 aria-hidden size={14} className="animate-spin" />
+            Carregando…
+          </p>
+        ) : null}
+        {erro ? <p className="text-sm text-parado">Não foi possível carregar agora.</p> : null}
+        {blocos ? <BlocosNotion blocos={blocos} titulosDaMarca /> : null}
       </div>
     </div>
   );

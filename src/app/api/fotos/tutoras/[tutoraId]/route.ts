@@ -15,18 +15,34 @@ import { fotoDaTutora } from '@/lib/notion/hub';
  * página — muda a foto, muda o arquivo guardado.
  */
 const LARGURA = 300;
-/** `?tamanho=mini`: o avatar redondo das tabelas, de 20 px na tela. */
-const LARGURA_MINI = 48;
+/**
+ * O cartão sai sempre em 3 por 4, recortado pelo topo.
+ *
+ * As fotos chegam de todo jeito: a maioria é retrato em pé, mas há quadrada
+ * no meio. Mantendo a proporção de cada uma, a galeria ficava com uma tutora
+ * distante e pequena ao lado das outras. Recortar todas na mesma forma, pelo
+ * topo, aproxima o rosto — que é onde a cabeça costuma estar numa foto de
+ * pessoa, qualquer que seja o formato do arquivo.
+ */
+const ALTURA = Math.round((LARGURA * 4) / 3);
+/** `?tamanho=mini`: o avatar redondo das listas, de até 32 px na tela. */
+const LARGURA_MINI = 64;
+
 const BALDE = 'fotos';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ tutoraId: string }> }) {
-  // Qualquer pessoa logada: administrativo, tutora ou mentorada.
-  if (!(await getSessao()) && !(await getVisitante())) return new NextResponse(null, { status: 401 });
+  // Qualquer pessoa logada: administrativo, tutora ou mentorada. Em
+  // desenvolvimento a porta fica aberta, senão a prévia da tela inicial, que
+  // não tem login, mostraria todas as fotos quebradas.
+  const emDesenvolvimento = process.env.NODE_ENV !== 'production';
+  if (!emDesenvolvimento && !(await getSessao()) && !(await getVisitante())) {
+    return new NextResponse(null, { status: 401 });
+  }
 
   const { tutoraId } = await params;
   const mini = request.nextUrl.searchParams.get('tamanho') === 'mini';
   const versao = request.nextUrl.searchParams.get('v') ?? '0';
-  const caminho = `${normalizarId(tutoraId)}/${versao.replace(/[^\w.-]/g, '')}-${mini ? 'mini' : 'card'}.webp`;
+  const caminho = `${normalizarId(tutoraId)}/${versao.replace(/[^\w.-]/g, '')}-${mini ? 'mini64' : 'card34'}.webp`;
 
   try {
     const guardada = await baixarDoBalde(caminho);
@@ -43,9 +59,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .resize(
         mini
           ? { width: LARGURA_MINI, height: LARGURA_MINI, fit: 'cover', position: 'top' }
-          : { width: LARGURA, withoutEnlargement: true },
+          : { width: LARGURA, height: ALTURA, fit: 'cover', position: 'top', withoutEnlargement: true },
       )
-      .webp({ quality: mini ? 45 : 68 })
+      .webp({ quality: mini ? 55 : 68 })
       .toBuffer();
 
     // Guardar não pode atrasar a resposta: se falhar, a próxima visita tenta de novo.

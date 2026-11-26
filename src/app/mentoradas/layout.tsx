@@ -2,9 +2,8 @@ import { exigirVisitante, getSessao } from '@/lib/session';
 import { mentoradasDoModeloNovo } from '@/lib/notion/modelo';
 import { BarraDeAreas, type ItemDaBarra } from '@/components/BarraDeAreas';
 import { BarraVerComo } from '@/components/BarraVerComo';
-import { FaixaDaMarca } from '@/components/FaixaDaMarca';
 import { Cabecalho } from '@/components/Cabecalho';
-import type { SecaoMenu } from '@/components/MenuMentoradas';
+import { SECOES_DA_MENTORADA } from '@/components/MenuMentoradas';
 import { RolarParaAncora } from '@/components/area-mentorada/RolarParaAncora';
 import { AtalhosNoCelular } from '@/components/area-mentorada/AtalhosNoCelular';
 
@@ -16,16 +15,6 @@ import { AtalhosNoCelular } from '@/components/area-mentorada/AtalhosNoCelular';
  * Entram o administrativo, que vê todas, e a própria mentorada, que vê só a
  * página dela.
  */
-/** As partes da área da mentorada: no menu lateral e, no celular, na faixa de atalhos. */
-const SECOES: SecaoMenu[] = [
-  { rotulo: 'Progresso da mentoria', ancora: 'progresso' },
-  { rotulo: 'Sessões e tutorias', ancora: 'sessoes' },
-  { rotulo: 'Resultados financeiros', rota: 'gestao-de-resultados' },
-  { rotulo: 'Planejamento estratégico', ancora: 'planejamento' },
-  { rotulo: 'Tarefas da mentoria', ancora: 'tarefas' },
-  { rotulo: 'Dashboard Bem-Sucedida', ancora: 'dashboard' },
-];
-
 export default async function MentoradasLayout({ children }: { children: React.ReactNode }) {
   const visitante = await exigirVisitante();
   // O retrato de quem administra é o mesmo das outras áreas: sem isto, a
@@ -70,7 +59,7 @@ export default async function MentoradasLayout({ children }: { children: React.R
         }
         mentoradas={visitante.admin ? mentoradas.map((m) => ({ id: m.id, nome: m.nome, foto: m.foto })) : []}
         base="/mentoradas"
-        secoesDaMentorada={SECOES}
+        secoesDaMentorada={SECOES_DA_MENTORADA}
       />
 
       <div className="min-w-0 flex-1">
@@ -82,11 +71,9 @@ export default async function MentoradasLayout({ children }: { children: React.R
           <Cabecalho visitante={visitante} area="mentoradas" />
         </div>
 
-        <FaixaDaMarca />
-
         <div className="mx-auto flex w-full max-w-6xl px-4 py-8 sm:px-6">
           <main className="min-w-0 flex-1">
-            <AtalhosNoCelular base="/mentoradas" secoes={SECOES} />
+            <AtalhosNoCelular base="/mentoradas" secoes={SECOES_DA_MENTORADA} />
             {children}
           </main>
           <RolarParaAncora />

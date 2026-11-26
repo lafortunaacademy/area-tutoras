@@ -44,6 +44,8 @@ export const DATABASES = {
   tarefas: 'Tarefas',
   projetos: 'Projetos',
   marcos: 'Marcos & Conquistas',
+  cardapio: 'Cardápio',
+  mapanegocio: 'Mapa do negócio',
   /** A área individual de cada cliente: é dela que pendura todo o conteúdo. */
   areaClientes: 'Área clientes',
 } as const;
@@ -69,6 +71,10 @@ export const MENTORADA = {
   /** Fluindo, Atenção, Em crise… Com espaço no fim, sim. */
   situacao: 'Situação ',
   mentoria: 'Mentoria',
+  /** Horas do ano com a Fernanda. Vazio quer dizer o padrão combinado. */
+  bancoDeHoras: 'Banco de horas',
+  /** Começo e fim da mentoria, num período só. Vazio não aparece na tela. */
+  contrato: 'Período do contrato',
 } as const;
 
 /**
@@ -187,8 +193,17 @@ export const TUTORIA = {
   /** Relation para a base Tutoras — é por ela que o progresso da mentoria agrupa.
    *  O nome tem um espaço no fim, sim (modelo novo, out/2026). */
   tutoras: 'Tutora ',
-  /** Tipo da sessão: Check-in, Tutoria, Planejamento, Call SOS. */
-  tipo: 'Sessão ',
+  /**
+   * Tipo da sessão: Planejamento, Criação, Check-in, Call SOS, Tutoria.
+   * Chamava-se "Sessão " até nov/2026, quando a base foi remodelada.
+   */
+  tipo: 'Tipo de sessão ',
+  /** Duração prevista, em texto: "1h", "1h30", "30 min". Base do banco de horas. */
+  tempoPrevisto: 'Tempo previsto',
+  /** Quanto o encontro durou de verdade, lançado pela equipe depois dele. */
+  horasRealizadas: 'Horas realizadas',
+  /** A que projeto a tutoria pertence. Vazio = tutoria pontual. */
+  projeto: 'Projeto',
   mentorada: 'Mentorada',
   status: 'Status',
   dataRealizada: 'Data realizada',
@@ -198,8 +213,11 @@ export const TUTORIA = {
   ciclo: 'Ciclo',
   /** Fórmula que tira o tema do nome da sessão ("Produto", "Conteúdo"…; "Fernanda" quando não é tutoria). */
   tema: 'Tutoria',
-  /** Rollup que traz a mentoria da mentorada ("My Partner 2.0", "Pronta Para Fazer Dinheiro"). */
-  mentoria: 'Rollup',
+  /**
+   * A mentoria da mentorada não vem mais da base de sessões: o rollup que a
+   * trazia saiu no remodelamento de nov/2026. Agora ela é resolvida pela
+   * relação com a mentorada, que é quem sabe em qual produto está.
+   */
 } as const;
 
 /**
@@ -259,6 +277,15 @@ export const TUTORA = {
 
 /** Quem aparece na galeria "Tutorias do HUB" (o grupo "em andamento" do Status). */
 export const TUTORAS_ATIVAS: readonly string[] = ['Ativa'];
+
+/**
+ * O primeiro nome de quem conduz a mentoria.
+ *
+ * Ela está na base de Tutoras como qualquer outra, então a foto dela sai do
+ * mesmo lugar que as demais. O nome fica aqui para o app achar a linha dela
+ * sem depender de um ID escrito no código.
+ */
+export const ADVISOR = 'Fernanda';
 
 /**
  * Base "Mapas das clientes": o retrato da mentorada preenchido por ela.
@@ -460,6 +487,12 @@ export const AREA_DE_MEMBROS = {
    * ela já está no modelo novo é este callout, que só existe lá.
    */
   calloutProgresso: 'Progresso da mentoria',
+  /**
+   * As duas caixas do topo do modelo de 2027, lado a lado numa fileira de
+   * colunas. Servem de sinal de que a página já é do modelo novo.
+   */
+  calloutSessoes: 'Sessões e tutorias da cliente',
+  calloutMapa: 'Mapa da cliente',
   calloutCartoes: 'Área da mentorada',
   calloutTarefas: 'Tarefas da mentoria',
   calloutPlanejamento: 'Planejamento estratégico',
@@ -490,6 +523,13 @@ export const PROJETOS = {
   status: 'Status',
   periodo: 'Período',
   tarefas: 'Tarefas',
+  /** A área do negócio de onde o projeto saiu, no mapa. */
+  area: 'Área do negócio',
+  /** O que o projeto é, em uma ou duas linhas: aparece no mapa, nos detalhes da área. */
+  descricao: 'Descrição',
+  tutoras: 'Tutoras',
+  /** Quantas tutorias o projeto prevê, normalmente 3 ou 4. */
+  planejadas: 'Tutorias planejadas',
 } as const;
 
 /** Base "Cenários": um cartão por ano com o cenário atual × desejado. */
@@ -549,3 +589,39 @@ export const GESTAO_MARCOS = {
   /** Só na base única: de quem é o marco. */
   cliente: 'Cliente',
 } as const;
+
+/**
+ * Base "Cardápio": o que cada tutora entrega, e em que formato.
+ *
+ * Existe porque "Áreas/Especialidades" diz o assunto, não a entrega. A
+ * mentorada que quer começar um projeto precisa saber o que sai da sessão, se
+ * dá para fazer online e se o time dela participa.
+ */
+export const CARDAPIO = {
+  entrega: 'Entrega',
+  tutora: 'Tutora',
+  categoria: 'Categoria',
+  online: 'Online',
+  presencial: 'Presencial',
+  comAMentorada: 'Com a mentorada',
+  comOTime: 'Com o time',
+  horas: 'Horas',
+} as const;
+
+/** Base "Mapa do negócio": uma linha por área da mentorada. */
+export const MAPA_NEGOCIO = {
+  area: 'Área',
+  cliente: 'Cliente',
+  status: 'Status',
+  /** Como a área está hoje, em prosa. É a primeira coisa dos detalhes. */
+  cenario: 'Cenário atual',
+  gargalos: 'Gargalos',
+  /** Onde a mentoria quer chegar naquela área. */
+  objetivo: 'Objetivo',
+  acoes: 'Próximas ações',
+  projetos: 'Projetos',
+  ordem: 'Ordem',
+} as const;
+
+/** O status de cada área, do melhor para o pior. */
+export const STATUS_DA_AREA = ['Saudável', 'Atenção', 'Gargalo'] as const;

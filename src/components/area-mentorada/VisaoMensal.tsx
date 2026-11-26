@@ -188,7 +188,14 @@ function lerNumero(texto: string): number | null | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function CelulaValor({
+/**
+ * Uma célula de número que grava no controle.
+ *
+ * Exportada porque os Resultados usam a mesma: o lugar de digitar o número
+ * mudou de página, mas o comportamento — clicar, digitar, Enter grava, Esc
+ * desiste — tem de ser o mesmo nos dois.
+ */
+export function CelulaValor({
   mentoradaId,
   mesId,
   campo,

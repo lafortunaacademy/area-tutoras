@@ -4,7 +4,7 @@ import { guardado } from './cache';
 import { getPage, queryDatabase, type NotionPage } from './client';
 import { normalizarId } from './carteira';
 import { resolverDatabaseId } from './resolver';
-import { TUTORA, TUTORAS_ATIVAS } from './config';
+import { ADVISOR, TUTORA, TUTORAS_ATIVAS } from './config';
 import { arquivoUrl, capaUrl, texto, titulo } from './props';
 import { lerBlocos, type BlocoSimples } from './blocks';
 
@@ -40,6 +40,19 @@ export const tutorasDoHub = cache(
   }),
 );
 
+/**
+ * A linha da Fernanda na base de Tutoras.
+ *
+ * Os encontros com ela nem sempre trazem alguém na relação de tutoras, e sem
+ * isso a foto dela não apareceria ao lado do encontro. Aqui ela é procurada
+ * pelo primeiro nome, como está na base.
+ */
+export const advisorDoHub = cache(async (): Promise<{ id: string; nome: string } | null> => {
+  const tutoras = await tutorasDoHub().catch(() => []);
+  const dela = tutoras.find((t) => t.nome.split(' ')[0].toLowerCase() === ADVISOR.toLowerCase());
+  return dela ? { id: dela.id, nome: dela.nome.split(' ')[0] } : null;
+});
+
 /** Especialidades de todas as tutoras (ativas ou não), por ID normalizado. */
 const especialidadesGuardadas = guardado('hub-especialidades', async (): Promise<[string, string[]][]> => {
   const dbId = await resolverDatabaseId('tutoras');
@@ -62,12 +75,34 @@ export async function tutoraDoHub(id: string): Promise<{ tutora: TutoraDoHub; bl
   if (!pagina || !dona || normalizarId(dona) !== normalizarId(dbId)) return null;
   // Nenhuma imagem entra no cartão: a foto da tutora já está no topo dele, e a
   // imagem do fim da página é só a marca da La Fortuna.
-  const blocos = semImagens(await lerBlocos(pagina.id, 3));
+  //
+  // `basesComoTabela` é o que traz o cardápio: ele mora numa base dentro da
+  // página de cada tutora, e é dali que ele sai para a tela, com as mesmas
+  // colunas que tem no Notion.
+  const blocos = semImagens(semCaixasInternas(await lerBlocos(pagina.id, 3, { basesComoTabela: true })));
   return { tutora: paraTutora(pagina), blocos };
 }
 
 function semImagens(blocos: BlocoSimples[]): BlocoSimples[] {
   return blocos.filter((b) => b.tipo !== 'image').map((b) => ({ ...b, filhos: semImagens(b.filhos) }));
+}
+
+/**
+ * As caixas da página da tutora que a mentorada não vê.
+ *
+ * A página serve a dois públicos: quem contrata a tutoria e quem a conduz.
+ * Objetivo e entregáveis são combinação interna, escritos para a equipe, e na
+ * tela da cliente só competem com o que ela foi ali procurar, que é o cardápio.
+ */
+const CAIXAS_INTERNAS = ['objetivo da tutoria', 'objetivo', 'entregáveis', 'entregaveis'];
+
+const semAcento = (t: string) =>
+  t.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+
+function semCaixasInternas(blocos: BlocoSimples[]): BlocoSimples[] {
+  return blocos.filter(
+    (b) => !(b.tipo === 'callout' && CAIXAS_INTERNAS.some((c) => semAcento(c) === semAcento(b.texto))),
+  );
 }
 
 function multi(p: NotionPage, nome: string): string[] {
@@ -97,9 +132,7 @@ function paraTutora(p: NotionPage): TutoraDoHub {
     id: p.id,
     nome: texto(p, TUTORA.nome) || titulo(p),
     foto: fotoOriginal(p) ? fotoGuardada(p.id, p.last_edited_time) : null,
-    fotoDeReserva: fotoOriginal(p)
-      ? `/api/fotos/tutoras/${p.id}?v=${encodeURIComponent(p.last_edited_time)}`
-      : null,
+    fotoDeReserva: fotoOriginal(p) ? pelaRota(p) : null,
     especialidades: multi(p, TUTORA.especialidades),
     legendaEntregaveis: texto(p, TUTORA.legendaEntregaveis),
     topicos: multi(p, TUTORA.topicos),
@@ -110,7 +143,12 @@ function paraTutora(p: NotionPage): TutoraDoHub {
  * O endereço da foto reduzida no armazenamento. Ela é criada na primeira vez
  * que alguém abre pela rota do app; até lá, o navegador cai na reserva.
  */
+const pelaRota = (p: NotionPage) =>
+  `/api/fotos/tutoras/${p.id}?v=${encodeURIComponent(p.last_edited_time)}`;
+
 function fotoGuardada(tutoraId: string, versao: string): string {
-  const caminho = `${normalizarId(tutoraId)}/${versao.replace(/[^\w.-]/g, '')}-card.webp`;
+  // O sufixo acompanha o formato do recorte: mudou a forma, muda o arquivo,
+  // e o que estava guardado no formato antigo não é servido por engano.
+  const caminho = `${normalizarId(tutoraId)}/${versao.replace(/[^\w.-]/g, '')}-card34.webp`;
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/fotos/${caminho}`;
 }

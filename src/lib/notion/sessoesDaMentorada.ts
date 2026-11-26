@@ -14,7 +14,7 @@ import {
 import { normalizarId, type Mentorada } from './carteira';
 import { resolverDatabaseId } from './resolver';
 import { TEMAS_DE_TUTORIA, TUTORIA, ordenarCiclos } from './config';
-import { corDaOpcao, data, relationIds, texto, titulo } from './props';
+import { corDaOpcao, data, numero, relationIds, texto, titulo } from './props';
 import { nomesDasTutoras } from './tutora';
 import { lerBlocos, type BlocoSimples } from './blocks';
 import { especialidadesDasTutoras } from './hub';
@@ -54,6 +54,12 @@ export type SessaoDaLista = {
   mesPrevisto: string;
   dataPrevista: string | null;
   dataRealizada: string | null;
+  /** "1h", "1h30", "30 min": a duração prevista, como está escrita no controle. */
+  tempoPrevisto: string;
+  /** O que a sessão durou de verdade, lançado pela equipe depois do encontro. */
+  horasRealizadas: number | null;
+  /** O projeto a que a tutoria pertence; `null` quando é pontual. */
+  projetoId: string | null;
 };
 
 export type ConteudoDaSessao = {
@@ -157,17 +163,36 @@ export async function cicloMaisRecente(): Promise<string> {
 }
 
 
+/**
+ * A ordem da lista: o que ainda vai acontecer em cima, o que já aconteceu
+ * embaixo, e dentro de cada grupo pela data.
+ *
+ * Quem abre a lista está olhando para a frente — o próximo encontro é a
+ * primeira linha. O histórico continua ali, logo abaixo, na mesma ordem de
+ * calendário, sem precisar de filtro.
+ *
+ * Sessão sem data vai para o fim do grupo dela: data vazia não é data zero.
+ */
 function ordenar(sessoes: SessaoDaLista[]): SessaoDaLista[] {
-  return sessoes
-    // Como no Notion: primeiro as realizadas, depois as a realizar; dentro de
-    // cada grupo, pelo nome ("[1] Planejamento…", "Call SOS…", "Check-in…", "Tutoria 01…").
-    .sort((a, b) => ordemDoStatus(a.status) - ordemDoStatus(b.status) || compararNomes(a.sessao, b.sessao));
+  return [...sessoes].sort(
+    (a, b) =>
+      Number(realizada(a)) - Number(realizada(b)) ||
+      compararDatas(a, b) ||
+      compararNomes(a.sessao, b.sessao),
+  );
 }
 
-const ORDEM_STATUS = ['Realizada', 'A realizar'];
-function ordemDoStatus(status: string): number {
-  const i = ORDEM_STATUS.indexOf(status);
-  return i === -1 ? ORDEM_STATUS.length : i;
+const realizada = (s: SessaoDaLista) => s.realizada || s.status === 'Realizada';
+
+/** A data que vale é a realizada, quando existe; senão a prevista. */
+function compararDatas(a: SessaoDaLista, b: SessaoDaLista): number {
+  const data = (s: SessaoDaLista) => (s.dataRealizada ?? s.dataPrevista ?? s.data ?? '').slice(0, 10);
+  const da = data(a);
+  const db = data(b);
+  if (!da && !db) return 0;
+  if (!da) return 1;
+  if (!db) return -1;
+  return da.localeCompare(db);
 }
 
 function compararNomes(a: string, b: string): number {
@@ -645,5 +670,8 @@ function paraSessao(p: NotionPage, nomes: Map<string, string>, coresDoTipo?: Map
     mesPrevisto: texto(p, TUTORIA.mesPrevisto),
     dataPrevista: data(p, TUTORIA.dataPrevista),
     dataRealizada: realizada,
+    tempoPrevisto: texto(p, TUTORIA.tempoPrevisto),
+    horasRealizadas: numero(p, TUTORIA.horasRealizadas),
+    projetoId: relationIds(p, TUTORIA.projeto)[0] ?? null,
   };
 }

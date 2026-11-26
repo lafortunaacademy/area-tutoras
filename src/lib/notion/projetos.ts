@@ -2,7 +2,7 @@ import 'server-only';
 import { queryDatabase } from './client';
 import { normalizarId } from './carteira';
 import { PROJETOS } from './config';
-import { corDaOpcao, data, texto, titulo } from './props';
+import { corDaOpcao, data, numero, relationIds, texto, titulo } from './props';
 import { resolverDatabaseId } from './resolver';
 
 /**
@@ -23,6 +23,13 @@ export type ProjetoDaMentoria = {
   /** "2026-11-01", quando o período tem início. */
   inicio: string | null;
   fim: string | null;
+  /** A área do negócio de onde ele saiu, no mapa. */
+  area: string;
+  /** O que o projeto é, em uma ou duas linhas. */
+  descricao: string;
+  tutoraIds: string[];
+  /** Quantas tutorias o projeto prevê. Zero quando ninguém planejou. */
+  planejadas: number;
 };
 
 export async function projetosDaMentorada(mentoradaId: string): Promise<ProjetoDaMentoria[]> {
@@ -38,6 +45,10 @@ export async function projetosDaMentorada(mentoradaId: string): Promise<ProjetoD
       nome: texto(p, PROJETOS.nome) || titulo(p) || 'Projeto',
       status: texto(p, PROJETOS.status),
       corStatus: corDaOpcao(p, PROJETOS.status),
+      area: texto(p, PROJETOS.area),
+      descricao: texto(p, PROJETOS.descricao),
+      tutoraIds: relationIds(p, PROJETOS.tutoras),
+      planejadas: numero(p, PROJETOS.planejadas) ?? 0,
       inicio: data(p, PROJETOS.periodo),
       fim: (p.properties?.[PROJETOS.periodo] as { date?: { end?: string | null } } | undefined)?.date?.end ?? null,
     }))

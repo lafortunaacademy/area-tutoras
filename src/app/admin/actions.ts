@@ -8,6 +8,9 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { normalizarId } from '@/lib/notion/carteira';
 import { mentoradasDoModeloNovo } from '@/lib/notion/modelo';
 import { tutorasDoHub } from '@/lib/notion/hub';
+import { enviarEmail, envioConfigurado } from '@/lib/email';
+import { emailDeBoasVindas } from '@/lib/emailDeBoasVindas';
+import type { Porta } from '@/lib/portas';
 
 /**
  * Liga o preview de uma tutora.
@@ -33,6 +36,29 @@ export async function verComo(form: FormData) {
 }
 
 export type EstadoAcesso = { erro?: string; ok?: string };
+
+/**
+ * Avisa a pessoa de que o acesso dela está pronto, e conta o que aconteceu.
+ *
+ * Só sai para quem acabou de ganhar login. Liberar de novo quem já tinha
+ * acesso é coisa de corrigir um cadastro, trocar de tutora para administradora,
+ * religar alguém que tinha saído: mandar "bem-vinda" de novo nessas horas é
+ * ruído, e a pessoa desconfia de um sistema que repete boas-vindas.
+ *
+ * Nunca derruba a liberação. O acesso já está gravado quando isto roda, e um
+ * e-mail que não sai é um recado a dar à mão, não um cadastro a refazer.
+ */
+async function avisarDoAcesso(
+  quem: { nome: string; email: string; porta: Porta },
+  nova: boolean,
+): Promise<string> {
+  const base = `${quem.email} liberado.`;
+  if (!nova) return base;
+  if (!envioConfigurado()) return `${base} O aviso por e-mail não saiu: envio não configurado.`;
+
+  const saiu = await enviarEmail({ para: [quem.email], ...emailDeBoasVindas(quem) }).catch(() => false);
+  return saiu ? `${base} Avisei por e-mail.` : `${base} O aviso por e-mail falhou; avise por fora.`;
+}
 
 /**
  * Libera o acesso de uma mentorada ao app com um e-mail. O e-mail é o que ela
@@ -68,8 +94,11 @@ export async function liberarAcesso(_anterior: EstadoAcesso, form: FormData): Pr
     return { erro: 'Acesso liberado, mas o login não foi criado. Tente de novo.' };
   }
 
+  // Sem erro nenhum é gente nova; o erro de "já existe" é quem já tinha login.
+  const ok = await avisarDoAcesso({ nome: mentorada.nome, email, porta: 'clientes' }, !erroAuth);
+
   revalidatePath('/admin');
-  return { ok: `${email} liberado.` };
+  return { ok };
 }
 
 /** Tira o acesso de um e-mail. A mentorada deixa de conseguir entrar com ele. */
@@ -143,8 +172,11 @@ export async function liberarAcessoTutora(_anterior: EstadoAcesso, form: FormDat
     return { erro: 'Acesso liberado, mas o login não foi criado. Tente de novo.' };
   }
 
+  // Cada público entra pelo seu endereço, e é ele que vai no botão do e-mail.
+  const ok = await avisarDoAcesso({ nome, email, porta: admin ? 'equipe' : 'tutoras' }, !erroAuth);
+
   revalidatePath('/admin');
-  return { ok: `${email} liberado.` };
+  return { ok };
 }
 
 /**

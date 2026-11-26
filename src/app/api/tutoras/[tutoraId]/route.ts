@@ -8,8 +8,12 @@ import { tutoraDoHub } from '@/lib/notion/hub';
  * cartão é aberto). Entram o administrativo e as mentoradas.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ tutoraId: string }> }) {
-  const visitante = await getVisitante();
-  if (!visitante) {
+  // Fora de produção a rota abre sem sessão, pela mesma razão que a das fotos:
+  // a prévia em `/previa` não tem ninguém logado, e sem isto o cartão da
+  // tutora só sabe dizer "não foi possível carregar". Em produção continua
+  // valendo o crachá, e a prévia nem existe lá.
+  const emDesenvolvimento = process.env.NODE_ENV !== 'production';
+  if (!emDesenvolvimento && !(await getVisitante())) {
     return NextResponse.json({ erro: 'não autorizada' }, { status: 401 });
   }
 

@@ -1,0 +1,643 @@
+import {
+  CalendarClock,
+  CircleDot,
+  Flag,
+  ListChecks,
+  Target,
+  Video,
+  Clock,
+  FolderKanban,
+} from 'lucide-react';
+import type { Mentorada } from '@/lib/notion/carteira';
+import { planejamento } from '@/lib/notion/mentorada';
+import { progressoDaMentoria } from '@/lib/notion/jornada';
+import { gestaoDeResultados, type GestaoDeResultados } from '@/lib/notion/gestao';
+import { tarefasDaMentorada } from '@/lib/notion/tarefas';
+import { projetosDaMentorada } from '@/lib/notion/projetos';
+import { marcosDaMentorada } from '@/lib/notion/marcos';
+import { bancoDeHoras } from '@/lib/notion/bancoDeHoras';
+import { Projetos } from '@/components/area-mentorada/Projetos';
+import { TelaInicial } from '@/components/area-mentorada/inicio/TelaInicial';
+import { mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
+import { assuntoDoEncontro, emHoras, ehDoAdvisor } from '@/lib/notion/bancoDeHoras';
+import { nomesDasTutoras } from '@/lib/notion/tutora';
+import { BancoDeHoras } from '@/components/area-mentorada/BancoDeHoras';
+import { normalizarId } from '@/lib/notion/carteira';
+import { EtiquetaNotion } from '@/components/EtiquetaNotion';
+import { SessoesEmAbas } from '@/components/area-mentorada/SessoesEmAbas';
+import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
+import { sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
+import { ADVISOR, ordenarCiclos, SEM_TUTORA, TUTORIA_REALIZADA } from '@/lib/notion/config';
+import { advisorDoHub } from '@/lib/notion/hub';
+import { Resultados, type DadosDeResultados } from '@/components/area-mentorada/Resultados';
+import { AvisoNotion } from '@/components/AvisoNotion';
+import { ObjetivosPorAno } from '@/components/TabelaObjetivos';
+import { Bloco } from '@/components/area-mentorada/Bloco';
+import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
+import { fatiasPorTipo, montarFatias } from '@/components/area-mentorada/fatias';
+import { TutoriasPorMes } from '@/components/area-mentorada/TutoriasPorMes';
+import { anoSelecionado, anosDisponiveis } from '@/components/area-mentorada/financeiro';
+import { LinhaDoTempo } from '@/components/area-mentorada/LinhaDoTempo';
+import { Tarefas } from '@/components/area-mentorada/Tarefas';
+import { MESES, TRIMESTRES } from '@/components/area-mentorada/eixos';
+
+/**
+ * As seções da área da mentorada, em um lugar só.
+ *
+ * Elas são montadas em três páginas (início, mapa do negócio e processo de
+ * mentoria), e cada uma escolhe quais mostrar. Ficavam dentro da página
+ * inicial, o que obrigava a repetir código para reusá-las.
+ */
+
+export function Carregando({ icone, titulo, altura }: { icone: typeof CircleDot; titulo: string; altura: string }) {
+  return (
+    <Bloco icone={icone} titulo={titulo}>
+      <div aria-hidden className={`${altura} animate-pulse rounded-xl bg-superficie-2/70`} />
+      <span className="sr-only">Carregando…</span>
+    </Bloco>
+  );
+}
+
+/** Quantas sessões as fatias somam. */
+const somar = (fatias: { total: number }[]) => fatias.reduce((n, f) => n + f.total, 0);
+
+export async function SecaoProgresso({ mentorada, cicloPedido }: { mentorada: Mentorada; cicloPedido?: string }) {
+  const { todos, dela } = await ciclos(mentorada);
+  const ciclo = cicloEscolhido(todos, dela, cicloPedido);
+  const [progresso, dados] = await Promise.all([
+    progressoDaMentoria(mentorada, ciclo).catch(() => null),
+    sessoesPorCiclo(mentorada).catch(() => null),
+  ]);
+  const fatias = progresso ? montarFatias(progresso.porTutora.realizadas, progresso.porTutora.aRealizar) : null;
+  // O terceiro gráfico: as realizadas do ciclo, mês a mês, com a cor de cada tutora.
+  const porMes = fatias ? realizadasPorMes(dados?.sessoes ?? [], ciclo, fatias.realizadas) : [];
+
+  return (
+    <Bloco
+      icone={CircleDot}
+      titulo="Progresso da mentoria"
+      descricao="Tudo o que já foi realizado no seu processo de mentoria e o que está por vir."
+      acao={
+        <SeletorDeAno
+          anos={todos}
+          selecionado={ciclo}
+          caminho={`/mentoradas/${mentorada.id}`}
+          parametro="ciclo"
+          ancora="progresso"
+          mesmoComUm
+        />
+      }
+    >
+      {progresso && fatias ? (
+        <>
+          {/* O que já aconteceu é um número, não uma rosca: a rosca por tutora
+              repetia o que as barras ao lado já contam, e ainda somava o
+              quando. Sobraram duas perguntas diferentes: o que falta e como o
+              ciclo andou. */}
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="display text-4xl leading-none">{somar(fatias.realizadas)}</span>
+            <span className="text-sm text-texto-suave">
+              {somar(fatias.realizadas) === 1 ? 'sessão realizada' : 'sessões realizadas'} neste ciclo
+            </span>
+          </p>
+
+          <div className="mt-6 grid gap-10 py-2 lg:grid-cols-2">
+            {/* "A realizar" agrupa por tipo de sessão (a propriedade "Sessão "). */}
+            <DonutTutoras rotulo="A realizar" fatias={fatiasPorTipo(progresso.porTipo.aRealizar)} />
+            <div>
+              <p className="mb-3 w-fit rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
+                Tutorias realizadas
+              </p>
+              <TutoriasPorMes meses={porMes} comLegenda />
+            </div>
+          </div>
+          {progresso.proxima ? (
+            <p className="mt-5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-borda pt-4 text-sm">
+              <CalendarClock aria-hidden size={15} className="text-marca" />
+              <span className="text-texto-suave">Próxima sessão:</span>
+              <span className="font-medium">{progresso.proxima.sessao}</span>
+              <span className="text-texto-suave">· {progresso.proxima.data}</span>
+            </p>
+          ) : null}
+        </>
+      ) : (
+        <p className="py-6 text-center text-sm text-texto-suave">Não foi possível carregar as sessões agora.</p>
+      )}
+    </Bloco>
+  );
+}
+
+export async function SecaoSessoes({
+  mentorada,
+  cicloPedido,
+  detalhar,
+}: {
+  mentorada: Mentorada;
+  cicloPedido?: string;
+  detalhar: boolean;
+}) {
+  const dados = await sessoesPorCiclo(mentorada).catch((e) => e as Error);
+  const { todos, dela } = await ciclos(mentorada);
+  const ciclo = cicloEscolhido(todos, dela, cicloPedido);
+  const sessoes = dados instanceof Error ? dados : dados.sessoes.filter((s) => s.ciclo === ciclo);
+
+  return (
+    <Bloco
+      icone={Video}
+      titulo="Sessões e tutorias"
+      descricao="As sessões do ciclo, separadas entre quem conduz."
+      acao={<span className="text-xs whitespace-nowrap text-texto-suave">{ciclo}</span>}
+    >
+      {sessoes instanceof Error ? (
+        <AvisoNotion erro={sessoes} detalhar={detalhar} />
+      ) : (
+        <SessoesEmAbas key={ciclo} mentoradaId={mentorada.id} sessoes={sessoes} dona="Fernanda" />
+      )}
+    </Bloco>
+  );
+}
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/**
+ * As sessões realizadas do ciclo, agrupadas por mês e por tutora. Só os meses
+ * que têm alguma coisa, do mais antigo para o mais recente.
+ */
+export function realizadasPorMes(
+  sessoes: { ciclo: string; realizada: boolean; dataRealizada: string | null; tutoras: string[] }[],
+  ciclo: string,
+  fatias: { rotulo: string; cor: string }[],
+) {
+  const cor = new Map(fatias.map((f) => [f.rotulo, f.cor]));
+  const porMes = new Map<string, Map<string, number>>();
+
+  for (const s of sessoes) {
+    if (s.ciclo !== ciclo || !s.realizada || !s.dataRealizada) continue;
+    const mes = s.dataRealizada.slice(0, 7);
+    const tutoras = s.tutoras.length ? s.tutoras : [SEM_TUTORA];
+    const doMes = porMes.get(mes) ?? new Map<string, number>();
+    for (const t of tutoras) doMes.set(t, (doMes.get(t) ?? 0) + 1);
+    porMes.set(mes, doMes);
+  }
+
+  return [...porMes.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([mes, tutoras]) => ({
+      rotulo: `${MESES_CURTOS[Number(mes.slice(5, 7)) - 1]}/${mes.slice(2, 4)}`,
+      porTutora: [...tutoras.entries()]
+        .map(([tutora, total]) => ({ rotulo: tutora, total, cor: cor.get(tutora) ?? 'var(--serie-sem)' }))
+        .sort((a, b) => b.total - a.total || a.rotulo.localeCompare(b.rotulo)),
+    }));
+}
+
+/**
+ * Os ciclos que viram botão: só os que estão marcados no Notion nas sessões
+ * dela. Ciclo que ninguém marcou ainda não aparece — o botão abriria uma tela
+ * vazia.
+ */
+export async function ciclos(mentorada: Mentorada): Promise<{ todos: string[]; dela: string[] }> {
+  const dela = ordenarCiclos(
+    await sessoesPorCiclo(mentorada)
+      .then((d) => d.ciclos)
+      .catch(() => [] as string[]),
+  );
+  return { todos: dela, dela };
+}
+
+/**
+ * O ciclo aberto: o pedido no endereço; senão o mais recente em que ela TEM
+ * sessão — abrir no último ciclo criado mostraria uma tela vazia para quem
+ * ainda está no ciclo anterior.
+ */
+export function cicloEscolhido(todos: string[], dela: string[], pedido?: string): string {
+  if (pedido && todos.includes(pedido)) return pedido;
+  return dela[0] ?? todos[0] ?? '';
+}
+
+export async function SecaoPlanejamento({ mentorada, detalhar }: { mentorada: Mentorada; detalhar: boolean }) {
+  // O cenário atual saiu daqui: desde o modelo de 2027 ele é escrito área por
+  // área, dentro do Mapa da cliente, e repetir um cartão de cenário solto
+  // criava duas versões da mesma leitura.
+  const plano = await planejamento(mentorada).catch((e) => e as Error);
+
+  return (
+    <Bloco icone={Target} titulo="Planejamento estratégico">
+      <div className="rounded-xl bg-marca-suave/60 p-3 sm:p-4">
+        <p className="mb-3 flex items-center gap-2 px-1 text-sm font-medium text-marca">
+          <Flag aria-hidden size={14} />
+          Objetivos | cenário desejado
+        </p>
+        {plano instanceof Error ? (
+          <AvisoNotion erro={plano} detalhar={detalhar} />
+        ) : plano === null ? (
+          <p className="rounded-xl border border-dashed border-borda bg-superficie px-4 py-6 text-center text-sm text-texto-suave">
+            Os objetivos ainda não estão ligados à área desta mentorada.
+          </p>
+        ) : (
+          <ObjetivosPorAno objetivos={plano} />
+        )}
+      </div>
+    </Bloco>
+  );
+}
+
+/**
+ * Os projetos da mentorada e quanto cada um já andou.
+ *
+ * O progresso vem das tutorias: cada sessão aponta para o projeto a que
+ * pertence, e o que não aponta para nenhum é tutoria pontual, que não entra
+ * em projeto nenhum.
+ */
+
+
+
+
+
+export async function SecaoProjetos({ mentorada }: { mentorada: Mentorada }) {
+  const [projetos, dados, tutoras, areas] = await Promise.all([
+    projetosDaMentorada(mentorada.id).catch(() => []),
+    sessoesPorCiclo(mentorada).catch(() => null),
+    nomesDasTutoras().catch(() => new Map<string, string>()),
+    // Só para a etiqueta da área sair na cor do mapa; a leitura é guardada.
+    mapaDoNegocio(mentorada.id).catch(() => []),
+  ]);
+
+  if (projetos.length === 0) return null;
+
+  const sessoes = dados?.sessoes ?? [];
+  const naTela = projetos.map((p) => ({
+    id: p.id,
+    nome: p.nome,
+    area: p.area,
+    status: p.status,
+    corStatus: p.corStatus,
+    tutoras: tutorasDoProjeto(tutoras, p.tutoraIds),
+    realizadas: sessoes.filter(
+      (s) => normalizarId(s.projetoId ?? '') === normalizarId(p.id) && s.status === TUTORIA_REALIZADA,
+    ).length,
+    planejadas: p.planejadas,
+  }));
+
+  return (
+    <Bloco icone={FolderKanban} titulo="Projetos" descricao="O que está sendo construído, e quanto já andou.">
+      <Projetos projetos={naTela} areas={areas} />
+    </Bloco>
+  );
+}
+
+/**
+ * As tutoras de um projeto, com id e nome, sem repetir ninguém.
+ *
+ * O id vem junto porque é ele que busca a foto do HUB; sem foto a etiqueta
+ * seria só um nome solto, e o cartão do projeto vive de reconhecimento.
+ */
+export function tutorasDoProjeto(
+  nomes: Map<string, string>,
+  tutoraIds: string[],
+): { id: string; nome: string }[] {
+  const vistos = new Set<string>();
+  return tutoraIds
+    .map((id) => ({ id, nome: nomesDaLista(nomes, id) }))
+    .filter((t) => {
+      if (!t.nome || vistos.has(t.nome)) return false;
+      vistos.add(t.nome);
+      return true;
+    });
+}
+
+/** O nome de uma tutora pelo id, tolerando o hífen que o Notion ora põe ora não. */
+export function nomesDaLista(nomes: Map<string, string>, id: string): string {
+  return (nomes.get(id) ?? nomes.get(normalizarId(id)) ?? '').trim();
+}
+
+export async function SecaoBancoDeHoras({ mentorada }: { mentorada: Mentorada }) {
+  const banco = await bancoDeHoras(mentorada).catch(() => null);
+
+  return (
+    <Bloco
+      icone={Clock}
+      titulo="Banco de horas com a Fernanda"
+      descricao="Os encontros do ano com ela: o que já foi usado, o que está reservado e o que sobra."
+    >
+      {banco ? (
+        <BancoDeHoras banco={banco} />
+      ) : (
+        <p className="py-6 text-center text-sm text-texto-suave">Não foi possível carregar o banco de horas agora.</p>
+      )}
+    </Bloco>
+  );
+}
+
+export async function SecaoTarefas({
+  mentoradaId,
+  semMoldura = false,
+  soPendentes = false,
+}: {
+  mentoradaId: string;
+  /** Na tela inicial as tarefas já vêm dentro de um cartão, sem outro em volta. */
+  semMoldura?: boolean;
+  /** Na tela inicial só interessa o que falta fazer; o histórico fica na página. */
+  soPendentes?: boolean;
+}) {
+  const [tarefas, projetos] = await Promise.all([
+    tarefasDaMentorada(mentoradaId).catch(() => null),
+    projetosDaMentorada(mentoradaId).catch(() => []),
+  ]);
+
+  const moldura = (dentro: React.ReactNode) =>
+    semMoldura ? dentro : (
+      <Bloco icone={ListChecks} titulo="Tarefas da mentoria">
+        {dentro}
+      </Bloco>
+    );
+
+  if (!tarefas) {
+    return moldura(
+      <p className="py-6 text-center text-sm text-texto-suave">Não foi possível carregar as tarefas agora.</p>,
+    );
+  }
+
+  const visiveis = soPendentes ? tarefas.filter((t) => !t.feita) : tarefas;
+
+  const paraTela = (t: (typeof tarefas)[number]) => ({
+    id: t.id,
+    tarefa: t.tarefa,
+    prazo: t.prazo ? t.prazo.slice(0, 10).split('-').reverse().join('/') : '',
+    observacoes: t.observacoes,
+    feita: t.feita,
+  });
+
+  // Um bloco por projeto, na ordem dos projetos, e no fim o que não pertence a
+  // nenhum. Sem projeto cadastrado, a lista fica como sempre foi.
+  // Na tela inicial a lista é curta e direta: sem agrupar por projeto, que é
+  // uma leitura de organização, não de "o que eu faço hoje".
+  if (soPendentes) {
+    return moldura(
+      visiveis.length === 0 ? (
+        <p className="py-4 text-sm text-texto-suave">Nenhuma tarefa pendente.</p>
+      ) : (
+        <Tarefas mentoradaId={mentoradaId} tarefas={visiveis.map(paraTela)} resumo />
+      ),
+    );
+  }
+
+  const comProjeto = projetos
+    .map((p) => ({ projeto: p, lista: tarefas.filter((t) => normalizarId(t.projetoId ?? '') === normalizarId(p.id)) }))
+    .filter(({ lista }) => lista.length > 0);
+
+  const soltas = tarefas.filter((t) => !comProjeto.some(({ lista }) => lista.includes(t)));
+
+  if (comProjeto.length === 0) {
+    return moldura(<Tarefas mentoradaId={mentoradaId} tarefas={tarefas.map(paraTela)} />);
+  }
+
+  return moldura(
+    <div className="space-y-6">
+        {comProjeto.map(({ projeto, lista }) => (
+          <div key={projeto.id}>
+            <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h4 className="text-sm font-medium">{projeto.nome}</h4>
+              {projeto.status ? <EtiquetaNotion texto={projeto.status} cor={projeto.corStatus} /> : null}
+              {projeto.inicio ? (
+                <span className="text-xs text-texto-suave">
+                  {periodo(projeto.inicio, projeto.fim)}
+                </span>
+              ) : null}
+            </div>
+            <Tarefas mentoradaId={mentoradaId} tarefas={lista.map(paraTela)} semBotaoAdicionar />
+          </div>
+        ))}
+
+        {soltas.length > 0 ? (
+          <div>
+            <h4 className="mb-2 text-sm font-medium text-texto-suave">Sem projeto</h4>
+            <Tarefas mentoradaId={mentoradaId} tarefas={soltas.map(paraTela)} />
+          </div>
+        ) : null}
+    </div>,
+  );
+}
+
+/** "01/11 a 20/12", ou só o começo quando o projeto não tem fim marcado. */
+export function periodo(inicio: string, fim: string | null): string {
+  const curto = (d: string) => d.slice(0, 10).split('-').reverse().slice(0, 2).join('/');
+  return fim ? `${curto(inicio)} a ${curto(fim)}` : `a partir de ${curto(inicio)}`;
+}
+
+export async function SecaoDashboard({ mentoradaId, anoPedido }: { mentoradaId: string; anoPedido?: string }) {
+  // Falhar aqui só apaga os gráficos; o resto da página continua de pé.
+  const [gestao, daBaseUnica] = await Promise.all([
+    gestaoDeResultados(mentoradaId).catch(() => null),
+    marcosDaMentorada(mentoradaId).catch(() => []),
+  ]);
+
+  // A base única manda; a antiga, dentro da página da mentorada, atende quem
+  // ainda não migrou. Mesma regra das tarefas.
+  const marcos = daBaseUnica.length > 0 ? daBaseUnica : (gestao?.marcos ?? []);
+
+  return (
+    <>
+      {/* Um cartão só, como os Resultados: o título do assunto já é o do
+          quadro, e "Linha do tempo" por dentro era moldura em cima de moldura. */}
+      <div id="marcos" className="scroll-mt-6">
+        <Bloco icone={Flag} titulo="Marcos & Conquistas">
+          <LinhaDoTempo marcos={marcos} />
+        </Bloco>
+      </div>
+
+      {gestao ? (
+        <DashboardFinanceiro gestao={gestao} mentoradaId={mentoradaId} anoPedido={anoPedido} />
+      ) : (
+        <DashboardVazio ano={String(new Date().getFullYear())} />
+      )}
+    </>
+  );
+}
+
+/** Os resultados financeiros, lidos das mesmas bases da Gestão de resultados. */
+export function DashboardFinanceiro({
+  gestao,
+  mentoradaId,
+  anoPedido,
+}: {
+  gestao: GestaoDeResultados;
+  mentoradaId: string;
+  anoPedido?: string;
+}) {
+  const ano = anoSelecionado(gestao, anoPedido);
+
+  return (
+    <div id="faturamento" className="mt-6 scroll-mt-6">
+      <Resultados
+        dados={resultadosDoAno(gestao, ano)}
+        mentoradaId={mentoradaId}
+        detalheHref={`/mentoradas/${mentoradaId}/gestao-de-resultados`}
+        // Com um ano só não há o que escolher: fica o ano escrito, e os
+        // botões aparecem quando a segunda virada de ano chegar.
+        seletorDeAno={
+          anosDisponiveis(gestao).length > 1 ? (
+            <SeletorDeAno
+              anos={anosDisponiveis(gestao)}
+              selecionado={ano}
+              caminho={`/mentoradas/${mentoradaId}`}
+              ancora="faturamento"
+            />
+          ) : undefined
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * Os números do ano em forma de gráfico.
+ *
+ * O lucro do mês é o "com investimento": é o que sobra de verdade depois de
+ * tudo que saiu, e é esse que conversa com o lucro do trimestre e do ano.
+ */
+export function resultadosDoAno(gestao: GestaoDeResultados, ano: string): DadosDeResultados {
+  // Os gráficos olham para o negócio; o pessoal fica na Gestão de resultados.
+  const negocio = gestao.meses.filter((m) => m.ano === ano && m.categoria.toLowerCase() === 'negócio');
+
+  const meses = MESES.map((rotulo, i) => {
+    const m = negocio.find((x) => x.ordem === i + 1);
+    return {
+      rotulo,
+      faturamento: m?.faturamento ?? null,
+      lucro: m?.lucroComInvestimento ?? null,
+      // O que a tabela deixa digitar; sem a linha no controle, não dá.
+      id: m?.id,
+      despesas: m?.despesas ?? null,
+      investimento: m?.investimento ?? null,
+    };
+  });
+
+  const trimestres = TRIMESTRES.map((rotulo, i) => {
+    const t = gestao.trimestres.find((x) => x.ano === ano && x.numero === i + 1);
+    return { rotulo, faturamento: t?.faturamento ?? null, lucro: t?.lucro ?? null };
+  });
+
+  const anos = gestao.anos.map((a) => ({ rotulo: a.ano, faturamento: a.faturamento, lucro: a.lucro }));
+
+  const doAno = gestao.anos.find((a) => a.ano === ano) ?? null;
+  const cheios = meses
+    .map((m) => (m.faturamento === null ? null : { rotulo: m.rotulo, valor: m.faturamento }))
+    .filter((m): m is { rotulo: string; valor: number } => m !== null);
+  const melhor = cheios.length > 0 ? cheios.reduce((a, b) => (b.valor > a.valor ? b : a)) : null;
+
+  return {
+    ano,
+    meses,
+    trimestres,
+    anos: anos.length > 0 ? anos : [{ rotulo: ano, faturamento: null, lucro: null }],
+    resumo: {
+      faturamento: doAno?.faturamento ?? null,
+      lucro: doAno?.lucro ?? null,
+      margem: doAno?.percentualLucro ?? null,
+      melhorMes: melhor,
+    },
+  };
+}
+
+/** Mentorada sem números lançados: a mesma moldura, vazia. */
+export function DashboardVazio({ ano }: { ano: string }) {
+  return (
+    <div id="faturamento" className="mt-6 scroll-mt-6">
+      <Resultados
+        dados={{
+          ano,
+          meses: MESES.map((rotulo) => ({ rotulo, faturamento: null, lucro: null })),
+          trimestres: TRIMESTRES.map((rotulo) => ({ rotulo, faturamento: null, lucro: null })),
+          anos: [{ rotulo: ano, faturamento: null, lucro: null }],
+          resumo: { faturamento: null, lucro: null, margem: null, melhorMes: null },
+        }}
+      />
+    </div>
+  );
+}
+
+
+/**
+ * A tela inicial inteira: busca o que ela precisa e entrega pronto.
+ *
+ * Uma seção só, e não cinco, porque quase tudo aqui vem das mesmas duas
+ * consultas. Dividir em blocos independentes faria a mesma leitura do
+ * controle quatro vezes para desenhar uma tela que a pessoa lê de uma vez.
+ */
+export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
+  const { todos, dela } = await ciclos(mentorada);
+  const ciclo = cicloEscolhido(todos, dela);
+
+  // As tarefas não entram aqui: quem as busca é a própria SecaoTarefas, que
+  // além de listar também marca e desmarca.
+  const [banco, dados, projetos, areas, advisor, tutoras] = await Promise.all([
+    bancoDeHoras(mentorada).catch(() => null),
+    sessoesPorCiclo(mentorada).catch(() => null),
+    projetosDaMentorada(mentorada.id).catch(() => []),
+    mapaDoNegocio(mentorada.id).catch(() => []),
+    advisorDoHub().catch(() => null),
+    nomesDasTutoras().catch(() => new Map<string, string>()),
+  ]);
+
+  // As tutorias do ciclo: as com a Fernanda têm banco próprio e não entram.
+  const tutoriasDoCiclo = (dados?.sessoes ?? []).filter((s) => s.ciclo === ciclo && !ehDoAdvisor(s));
+  const tutoriasFeitas = tutoriasDoCiclo.filter((s) => s.status === TUTORIA_REALIZADA).length;
+
+  const hoje = new Date().toISOString().slice(0, 10);
+
+  const encontros = (dados?.sessoes ?? [])
+    .filter((s) => s.status !== TUTORIA_REALIZADA && s.dataPrevista && s.dataPrevista.slice(0, 10) >= hoje)
+    .sort((a, b) => (a.dataPrevista ?? '').localeCompare(b.dataPrevista ?? ''))
+    .slice(0, 4)
+    .map((s) => ({
+      id: s.id,
+      tipo: assuntoDoEncontro(s, areas),
+      data: s.dataPrevista,
+      // Quem conduz. Sem ninguém na relação e sendo encontro com a Fernanda, é
+      // ela: a sessão dela nem sempre tem tutora marcada.
+      pessoas:
+        s.equipe.length > 0
+          ? s.equipe.map((t) => ({ id: t.id, nome: t.nome.split(' ')[0] }))
+          : ehDoAdvisor(s)
+            ? [advisor ?? { id: null, nome: ADVISOR }]
+            : [],
+    }));
+
+  // Os mesmos cartões da página de projetos: na tela inicial ela reconhece o
+  // projeto pela área e por quem está nele, não só pelo nome.
+  const emAndamento = projetos.map((p) => ({
+    id: p.id,
+    nome: p.nome,
+    area: p.area,
+    status: p.status,
+    corStatus: p.corStatus,
+    tutoras: tutorasDoProjeto(tutoras, p.tutoraIds),
+    realizadas: (dados?.sessoes ?? []).filter(
+      (s) => normalizarId(s.projetoId ?? '') === normalizarId(p.id) && s.status === TUTORIA_REALIZADA,
+    ).length,
+    planejadas: p.planejadas,
+  }));
+
+  return (
+    <TelaInicial
+      dados={{
+        mentoradaId: mentorada.id,
+        nome: mentorada.nome.split(' ')[0],
+        contrato: { inicio: mentorada.contratoInicio, fim: mentorada.contratoFim },
+        tutorias: { feitas: tutoriasFeitas, total: tutoriasDoCiclo.length },
+        horas: {
+          livres: banco ? emHoras(banco.livres) : '—',
+          gastas: banco ? emHoras(banco.usadas + banco.agendadas) : '—',
+          // A fatia cheia é o que já saiu do banco: usado mais reservado.
+          usado: banco && banco.total > 0 ? ((banco.usadas + banco.agendadas) / banco.total) * 100 : 0,
+          total: banco ? emHoras(banco.total) : '—',
+        },
+        encontros,
+        tarefas: [],
+        areas,
+        projetos: emAndamento,
+      }}
+      tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes />}
+    />
+  );
+}

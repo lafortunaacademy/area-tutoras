@@ -1,15 +1,25 @@
 'use client';
 
+import { Check, X } from 'lucide-react';
 import type { BlocoSimples } from '@/lib/notion/blocks';
 
 /** Renderiza os blocos que a Route Handler devolveu. */
 export function BlocosNotion({
   blocos,
   base,
+  titulosDaMarca = false,
 }: {
   blocos: BlocoSimples[];
   /** Como desenhar uma base que está dentro da página (as páginas dela). */
   base?: (bloco: BlocoSimples) => React.ReactNode;
+  /**
+   * Títulos de caixa e de seção na fonte da marca, em itálico.
+   *
+   * Vale onde a página do controle é lida pela cliente, e não pela equipe: ali
+   * "Visão" e "Cardápio" são títulos de uma peça da La Fortuna, e não rótulos
+   * de um documento de trabalho.
+   */
+  titulosDaMarca?: boolean;
 }) {
   if (blocos.length === 0) {
     return <p className="text-sm text-texto-suave">Sem conteúdo nesta página.</p>;
@@ -18,17 +28,27 @@ export function BlocosNotion({
   return (
     <div className="space-y-2 text-sm leading-relaxed">
       {blocos.map((b) => (
-        <Bloco key={b.id} bloco={b} base={base} />
+        <Bloco key={b.id} bloco={b} base={base} titulosDaMarca={titulosDaMarca} />
       ))}
     </div>
   );
 }
 
-function Bloco({ bloco, base }: { bloco: BlocoSimples; base?: (bloco: BlocoSimples) => React.ReactNode }) {
+function Bloco({
+  bloco,
+  base,
+  titulosDaMarca = false,
+}: {
+  bloco: BlocoSimples;
+  base?: (bloco: BlocoSimples) => React.ReactNode;
+  titulosDaMarca?: boolean;
+}) {
+  const titulo = titulosDaMarca ? 'display text-[17px] italic text-marca' : 'font-semibold tracking-tight';
+
   const filhos = bloco.filhos.length ? (
     <div className="mt-2 space-y-2 border-l border-borda pl-4">
       {bloco.filhos.map((f) => (
-        <Bloco key={f.id} bloco={f} base={base} />
+        <Bloco key={f.id} bloco={f} base={base} titulosDaMarca={titulosDaMarca} />
       ))}
     </div>
   ) : null;
@@ -39,7 +59,7 @@ function Bloco({ bloco, base }: { bloco: BlocoSimples; base?: (bloco: BlocoSimpl
     case 'heading_3':
       return (
         <div>
-          <p className="mt-4 font-semibold tracking-tight first:mt-0">{bloco.texto}</p>
+          <p className={`mt-4 first:mt-0 ${titulo}`}>{bloco.texto}</p>
           {filhos}
         </div>
       );
@@ -103,11 +123,13 @@ function Bloco({ bloco, base }: { bloco: BlocoSimples; base?: (bloco: BlocoSimpl
       // logo abaixo, sem a linha lateral dos blocos aninhados comuns.
       return (
         <div className="rounded-lg bg-superficie-2 p-3.5">
-          {bloco.texto ? <p className="font-medium">{bloco.texto}</p> : null}
+          {bloco.texto ? (
+            <p className={titulosDaMarca ? titulo : 'font-medium'}>{bloco.texto}</p>
+          ) : null}
           {bloco.filhos.length ? (
             <div className={`space-y-2 ${bloco.texto ? 'mt-2' : ''}`}>
               {bloco.filhos.map((f) => (
-                <Bloco key={f.id} bloco={f} base={base} />
+                <Bloco key={f.id} bloco={f} base={base} titulosDaMarca={titulosDaMarca} />
               ))}
             </div>
           ) : null}
@@ -139,7 +161,7 @@ function Bloco({ bloco, base }: { bloco: BlocoSimples; base?: (bloco: BlocoSimpl
           style={{ ['--colunas' as string]: String(Math.max(cheias.length, 1)) }}
         >
           {cheias.map((f) => (
-            <Bloco key={f.id} bloco={f} base={base} />
+            <Bloco key={f.id} bloco={f} base={base} titulosDaMarca={titulosDaMarca} />
           ))}
         </div>
       );
@@ -149,7 +171,7 @@ function Bloco({ bloco, base }: { bloco: BlocoSimples; base?: (bloco: BlocoSimpl
       return (
         <div className="min-w-0 space-y-2">
           {bloco.filhos.map((f) => (
-            <Bloco key={f.id} bloco={f} base={base} />
+            <Bloco key={f.id} bloco={f} base={base} titulosDaMarca={titulosDaMarca} />
           ))}
         </div>
       );
@@ -176,19 +198,26 @@ function Bloco({ bloco, base }: { bloco: BlocoSimples; base?: (bloco: BlocoSimpl
           <table className="w-full text-[14px]">
             <tbody>
               {bloco.filhos.map((linha, i) => {
-                const Celula = bloco.cabecalho && i === 0 ? 'th' : 'td';
+                const ehCabecalho = bloco.cabecalho && i === 0;
+                const Celula = ehCabecalho ? 'th' : 'td';
                 return (
                   <tr key={linha.id} className="border-b border-borda last:border-0">
-                    {(linha.celulas ?? []).map((c, j) => (
-                      <Celula
-                        key={j}
-                        className={`border-r border-borda px-3 py-2 text-left align-top last:border-r-0 ${
-                          Celula === 'th' ? 'bg-superficie-2 font-medium' : ''
-                        }`}
-                      >
-                        {c}
-                      </Celula>
-                    ))}
+                    {(linha.celulas ?? []).map((c, j) => {
+                      // Caixa de seleção vira sinal: certo em verde, errado em
+                      // vermelho. A palavra fica no `aria-label`, para quem lê
+                      // por áudio continuar ouvindo "sim" e "não".
+                      const marcavel = !ehCabecalho && bloco.tiposDasColunas?.[j] === 'checkbox';
+                      return (
+                        <Celula
+                          key={j}
+                          className={`border-r border-borda px-3 py-2 align-top last:border-r-0 ${
+                            ehCabecalho ? 'bg-superficie-2 text-left font-medium' : marcavel ? 'text-center' : 'text-left'
+                          }`}
+                        >
+                          {marcavel ? <Marca sim={c === 'sim'} /> : c}
+                        </Celula>
+                      );
+                    })}
                   </tr>
                 );
               })}
@@ -215,6 +244,15 @@ function Bloco({ bloco, base }: { bloco: BlocoSimples; base?: (bloco: BlocoSimpl
         filhos
       );
   }
+}
+
+/** O sinal de uma caixa de seleção: certo em verde, errado em vermelho. */
+function Marca({ sim }: { sim: boolean }) {
+  return sim ? (
+    <Check aria-label="sim" size={16} className="mx-auto text-ok" />
+  ) : (
+    <X aria-label="não" size={16} className="mx-auto text-parado" />
+  );
 }
 
 /** Tem algo para mostrar (texto, arquivo/imagem) em si ou em algum filho? */

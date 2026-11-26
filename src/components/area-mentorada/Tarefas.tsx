@@ -15,6 +15,21 @@ export type Tarefa = {
   feita: boolean;
 };
 
+/**
+ * O prazo já passou e a tarefa continua aberta?
+ *
+ * O prazo chega formatado ("10/12/2026"), que é como ele é escrito na base.
+ * Feita não atrasa: o que passou, passou.
+ */
+function estaAtrasada(prazo: string, feita: boolean): boolean {
+  if (feita || !prazo) return false;
+  const [dia, mes, ano] = prazo.split('/').map(Number);
+  if (!dia || !mes || !ano) return false;
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  return new Date(ano, mes - 1, dia).getTime() < hoje.getTime();
+}
+
 const ABAS = [
   { chave: 'fazer', rotulo: 'A fazer', vazio: 'Nenhuma tarefa pendente.' },
   { chave: 'feitas', rotulo: 'Feitas', vazio: 'Nenhuma tarefa concluída ainda.' },
@@ -34,6 +49,7 @@ export function Tarefas({
   aoMudar,
   adicionarEmLinha,
   semBotaoAdicionar = false,
+  resumo = false,
 }: {
   mentoradaId: string;
   tarefas: Tarefa[];
@@ -48,6 +64,12 @@ export function Tarefas({
   adicionarEmLinha?: (dados: { tarefa: string; prazo: string; observacoes: string }) => Promise<boolean>;
   /** Sem a linha de adicionar. */
   semBotaoAdicionar?: boolean;
+  /**
+   * O modo resumo da tela inicial: só o que está a fazer, sem os filtros, sem
+   * o cabeçalho da tabela e sem criar. Ali a pergunta é "o que falta", e a
+   * base inteira se olha na página das tarefas.
+   */
+  resumo?: boolean;
 }) {
   const [aba, setAba] = useState<Aba>('fazer');
   const atual = ABAS.find((a) => a.chave === aba)!;
@@ -71,14 +93,16 @@ export function Tarefas({
   };
   // Quem passa `adicionarEmLinha` já decidiu que pode adicionar: a tutora adiciona
   // próximos passos mesmo sem poder marcar as tarefas como feitas.
-  const adicionar = adicionarEmLinha ?? (somenteLeitura || semBotaoAdicionar ? undefined : adicionarNaBase);
+  const adicionar =
+    adicionarEmLinha ?? (somenteLeitura || semBotaoAdicionar || resumo ? undefined : adicionarNaBase);
 
   const visiveis = todas.filter((t) =>
-    aba === 'todas' ? true : aba === 'feitas' ? t.feita : !t.feita,
+    resumo ? !t.feita : aba === 'todas' ? true : aba === 'feitas' ? t.feita : !t.feita,
   );
 
   return (
     <div>
+      {resumo ? null : (
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Filtrar tarefas" className="flex gap-1">
         {ABAS.map((a) => (
@@ -100,17 +124,36 @@ export function Tarefas({
         </div>
 
       </div>
+      )}
 
       <div className="overflow-x-auto rounded-xl border border-borda">
-        <table className="w-full min-w-[36rem] table-fixed text-[14px]">
-          <thead>
+        {/* No resumo a tabela divide a largura com os próximos encontros: sem
+            largura mínima ela se ajusta em vez de puxar barra de rolagem. */}
+        <table className={`w-full table-fixed text-[14px] ${resumo ? '' : 'min-w-[36rem]'}`}>
+          {/* No resumo o cabeçalho é lido só por leitor de tela, e cabeçalho
+              escondido não dita largura de coluna: quem dita é este colgroup. */}
+          {resumo ? (
+            <colgroup>
+              <col className="w-11" />
+              <col />
+              <col className="w-24" />
+            </colgroup>
+          ) : null}
+          <thead className={resumo ? 'sr-only' : undefined}>
             <tr className="border-b border-borda text-left">
-              {[
-                ['Status', 'w-20'],
-                ['Tarefa', ''],
-                ['Prazo', 'w-36'],
-                ['Observações', 'w-1/3'],
-              ].map(([nome, largura]) => (
+              {(resumo
+                ? ([
+                    ['Status', 'w-11'],
+                    ['Tarefa', ''],
+                    ['Prazo', 'w-24'],
+                  ] as const)
+                : ([
+                    ['Status', 'w-20'],
+                    ['Tarefa', ''],
+                    ['Prazo', 'w-36'],
+                    ['Observações', 'w-1/3'],
+                  ] as const)
+              ).map(([nome, largura]) => (
                 <th
                   key={nome}
                   className={`rotulo px-4 py-2.5 text-[11px] font-normal whitespace-nowrap text-texto-suave ${largura}`}
@@ -123,14 +166,16 @@ export function Tarefas({
           <tbody>
             {visiveis.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-sm text-texto-suave">
-                  {atual.vazio}
+                <td colSpan={resumo ? 3 : 4} className="px-4 py-8 text-center text-sm text-texto-suave">
+                  {resumo ? 'Nenhuma tarefa pendente.' : atual.vazio}
                 </td>
               </tr>
             ) : (
-              visiveis.map((t) => (
+              visiveis.map((t) => {
+                const atrasada = estaAtrasada(t.prazo, t.feita);
+                return (
                 <tr key={t.id} className="border-b border-borda last:border-0">
-                  <td className="px-4 py-2">
+                  <td className={resumo ? 'px-3 py-2' : 'px-4 py-2'}>
                     {somenteLeitura ? (
                       <span
                         aria-label={t.feita ? 'Feita' : 'A fazer'}
@@ -154,18 +199,34 @@ export function Tarefas({
                       </form>
                     )}
                   </td>
+                  {/* Atrasada fica em vermelho escuro: é a única coisa na tabela
+                      que pede ação hoje. */}
                   <td
-                    className={`px-4 py-2.5 [overflow-wrap:anywhere] whitespace-pre-line ${t.feita ? 'text-texto-suave line-through' : ''}`}
-                    title={t.tarefa}
+                    className={`px-4 py-2.5 [overflow-wrap:anywhere] whitespace-pre-line ${
+                      t.feita ? 'text-texto-suave line-through' : atrasada ? 'font-medium text-parado' : ''
+                    }`}
+                    title={atrasada ? `${t.tarefa} (atrasada)` : t.tarefa}
                   >
                     {t.tarefa}
                   </td>
-                  <td className="px-4 py-2.5 whitespace-nowrap text-texto-suave tabular-nums">{t.prazo}</td>
-                  <td className="px-4 py-2.5 [overflow-wrap:anywhere] whitespace-pre-line text-texto-suave" title={t.observacoes}>
-                    {t.observacoes}
+                  <td
+                    className={`py-2.5 whitespace-nowrap tabular-nums ${
+                      atrasada ? 'font-medium text-parado' : 'text-texto-suave'
+                    } ${resumo ? 'px-2 text-[13px]' : 'px-4'}`}
+                  >
+                    {t.prazo}
                   </td>
+                  {resumo ? null : (
+                    <td
+                      className="px-4 py-2.5 [overflow-wrap:anywhere] whitespace-pre-line text-texto-suave"
+                      title={t.observacoes}
+                    >
+                      {t.observacoes}
+                    </td>
+                  )}
                 </tr>
-              ))
+                );
+              })
             )}
             {adicionar ? <LinhaNova adicionar={adicionar} aberta={criando} aoFechar={() => setCriando(false)} /> : null}
           </tbody>

@@ -2,7 +2,7 @@
   O e-mail do link de acesso, para colar no Supabase em
   Authentication -> Emails -> Templates -> "Magic link or OTP".
 
-  Assunto: Seu link de acesso — La Fortuna Academy
+  Assunto: Seu acesso à área de membros da La Fortuna
 
   Só funciona com SMTP próprio configurado (Resend); sem ele o Supabase usa o
   texto padrão, em inglês, e nem deixa editar.
@@ -17,52 +17,75 @@
   `{{ .Token }}` é o código de seis dígitos que o Supabase gera junto com o
   link, com o mesmo prazo e o mesmo uso único. Ele serve onde o link não vai:
   dentro de um aplicativo, cuja tela é separada do navegador do celular, e
-  quando o programa de e-mail embrulha o endereço e quebra o link.
+  quando o programa de e-mail embrulha o endereço e quebra o link. O tamanho
+  dele é uma configuração do projeto (`mailer_otp_length`), e precisa ser 6: o
+  campo da tela de entrada aceita seis dígitos.
 
   `{{ .RedirectTo }}` é o endereço de onde a pessoa pediu o link, e não um
   endereço fixo: com três portas (tutoras, equipe e clientes), o e-mail devolve
   cada uma para a porta de onde ela saiu.
 
+  A estampa do topo é uma imagem pronta, e não um fundo repetido: `background`
+  em célula de tabela é ignorado pelo Outlook, e uma faixa que some leva junto
+  a única coisa que diz "La Fortuna" antes da pessoa ler qualquer palavra.
+  A imagem tem o dobro da largura em que aparece, por causa das telas retina.
+
   HTML de e-mail é antiquado de propósito: tabela em vez de grade, estilo em
-  cada tag em vez de folha de estilo. É o que o Gmail e o Outlook entendem.
+  cada tag em vez de folha de estilo, cor declarada em toda parte. É o que o
+  Gmail e o Outlook entendem, e é o que segura o desenho quando o programa de
+  e-mail tenta inverter as cores sozinho.
 -->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f2e9;margin:0;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f5f2e9" style="background:#f5f2e9;margin:0;padding:40px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
   <tr>
     <td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #d8cfc0;border-radius:16px;">
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="margin:0 auto;max-width:480px;background:#ffffff;border:1px solid #e8e1d3;border-radius:18px;">
+
+        <!-- A estampa: a marca aparece antes da primeira palavra. -->
         <tr>
-          <td style="padding:32px 32px 0 32px;text-align:center;">
-            <!-- O logotipo vai no dobro do tamanho em que aparece, por causa das
-                 telas retina, e com o fundo branco embutido: em e-mail escuro,
-                 um PNG transparente some. O `alt` segura o nome quando o
-                 programa de e-mail bloqueia imagens, o que é comum. -->
+          <!-- O marrom atrás da faixa não é enfeite: enquanto a imagem não
+               estiver publicada, e para quem bloqueia imagens no e-mail, é ele
+               que aparece. Sem isso o topo abre com um vão branco. -->
+          <td height="56" bgcolor="#4b3424" style="padding:0;line-height:0;font-size:0;height:56px;background:#4b3424;border-radius:17px 17px 0 0;">
+            <img src="https://tutorias.lafortunaacademy.com.br/marca/estampa-faixa.png"
+                 alt=""
+                 width="480"
+                 style="display:block;width:100%;max-width:480px;height:auto;border:0;border-radius:17px 17px 0 0;" />
+          </td>
+        </tr>
+
+        <tr>
+          <td align="center" style="padding:30px 32px 0 32px;text-align:center;">
+            <!-- O logotipo vai no dobro do tamanho em que aparece, por causa
+                 das telas retina, e com o fundo branco embutido: em e-mail
+                 escuro, um PNG transparente some. O `alt` segura o nome quando
+                 o programa de e-mail bloqueia imagens, o que é comum. -->
             <img src="https://tutorias.lafortunaacademy.com.br/marca/la-fortuna-email.png"
                  alt="La Fortuna Academy"
-                 width="160"
+                 width="132"
                  align="center"
-                 style="display:block;margin:0 auto;width:160px;max-width:60%;height:auto;border:0;" />
+                 style="display:block;margin:0 auto;width:132px;max-width:52%;height:auto;border:0;" />
           </td>
         </tr>
 
         <tr>
-          <td align="center" style="padding:28px 32px 0 32px;text-align:center;">
-            <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.2;color:#2e231c;">
+          <td align="center" style="padding:26px 32px 0 32px;text-align:center;">
+            <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:27px;line-height:1.25;color:#2e231c;">
               Seu acesso à área
             </p>
-            <p style="margin:14px 0 0 0;font-size:15px;line-height:1.6;color:#5c4c3d;">
-              Aqui não tem senha. É só clicar no botão abaixo para entrar — o link
-              vale por pouco tempo e pode ser usado uma vez só.
+            <p style="margin:12px 0 0 0;font-size:15px;line-height:1.6;color:#5c4c3d;">
+              Aqui não tem senha. É só tocar no botão abaixo para entrar.
             </p>
           </td>
         </tr>
 
         <tr>
-          <td style="padding:24px 32px 0 32px;">
-            <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
+          <td style="padding:26px 32px 0 32px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
               <tr>
-                <td align="center" style="background:#4b3424;border-radius:12px;">
+                <td align="center" bgcolor="#4b3424" style="background:#4b3424;border-radius:12px;">
                   <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=magiclink"
-                     style="display:block;padding:14px 24px;font-size:14px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#f5f2e9;text-decoration:none;">
+                     style="display:block;padding:15px 24px;font-size:13.5px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:#f5f2e9;text-decoration:none;">
                     Entrar na minha área
                   </a>
                 </td>
@@ -71,39 +94,73 @@
           </td>
         </tr>
 
+        <!-- O "ou" entre duas linhas finas: o código é o outro caminho, não a
+             letra miúda do primeiro. -->
         <tr>
-          <td align="center" style="padding:22px 32px 0 32px;text-align:center;">
-            <p style="margin:0;font-size:13px;line-height:1.6;color:#5c4c3d;">
-              Ou digite este código na tela de entrada:
-            </p>
-            <p style="margin:8px 0 0 0;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:28px;letter-spacing:8px;color:#2e231c;">
-              {{ .Token }}
+          <td style="padding:24px 32px 0 32px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+              <tr>
+                <td style="border-top:1px solid #ede8dc;font-size:0;line-height:0;">&nbsp;</td>
+                <td width="44" align="center" style="padding:0 4px;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#af9b87;">ou</td>
+                <td style="border-top:1px solid #ede8dc;font-size:0;line-height:0;">&nbsp;</td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- O código, num quadro próprio: é ele que serve no celular, dentro
+             do aplicativo, onde o link não abre. -->
+        <tr>
+          <td style="padding:20px 32px 0 32px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#f5f2e9" style="background:#f5f2e9;border:1px solid #e8e1d3;border-radius:14px;">
+              <tr>
+                <td align="center" style="padding:20px 20px 22px 20px;text-align:center;">
+                  <p style="margin:0;font-size:10.5px;letter-spacing:0.16em;text-transform:uppercase;color:#af9b87;">
+                    Código de acesso
+                  </p>
+                  <!-- O espaçamento entre as letras sobra depois do último
+                       dígito e empurra o número para a esquerda; o recuo
+                       devolve o centro. -->
+                  <p style="margin:10px 0 0 0;font-family:'SF Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:32px;line-height:1.1;letter-spacing:9px;text-indent:9px;color:#2e231c;">{{ .Token }}</p>
+                  <p style="margin:12px 0 0 0;font-size:12px;line-height:1.5;color:#8a7b6c;">
+                    Digite na tela de entrada.
+                  </p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <tr>
+          <td align="center" style="padding:18px 32px 0 32px;text-align:center;">
+            <p style="margin:0;font-size:12.5px;line-height:1.6;color:#8a7b6c;">
+              O link e o código valem por uma hora e servem uma vez só.
             </p>
           </td>
         </tr>
 
         <tr>
-          <td align="center" style="padding:20px 32px 0 32px;text-align:center;">
-            <p style="margin:0;font-size:12px;line-height:1.6;color:#8a7b6c;">
+          <td align="center" style="padding:18px 32px 0 32px;text-align:center;">
+            <p style="margin:0;font-size:11.5px;line-height:1.6;color:#af9b87;">
               Se o botão não abrir, copie e cole este endereço no navegador:
             </p>
-            <p style="margin:6px 0 0 0;font-size:12px;line-height:1.5;word-break:break-all;">
-              <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=magiclink" style="color:#4b3424;">{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=magiclink</a>
+            <p style="margin:6px 0 0 0;font-size:11.5px;line-height:1.5;word-break:break-all;">
+              <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=magiclink" style="color:#8a7b6c;text-decoration:underline;">{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=magiclink</a>
             </p>
           </td>
         </tr>
 
         <tr>
-          <td align="center" style="padding:24px 32px 32px 32px;text-align:center;">
-            <p style="margin:0;border-top:1px solid #ede8dc;padding-top:16px;font-size:12px;line-height:1.6;color:#8a7b6c;">
-              Não foi você que pediu? Pode ignorar este e-mail: sem clicar no link,
-              ninguém entra.
+          <td align="center" style="padding:22px 32px 30px 32px;text-align:center;">
+            <p style="margin:0;border-top:1px solid #ede8dc;padding-top:18px;font-size:12px;line-height:1.6;color:#8a7b6c;">
+              Não foi você que pediu? Pode ignorar este e-mail: sem o link e sem
+              o código, ninguém entra.
             </p>
           </td>
         </tr>
       </table>
 
-      <p style="margin:16px 0 0 0;font-size:11px;color:#af9b87;">
+      <p style="margin:18px 0 0 0;font-size:11px;letter-spacing:0.04em;color:#af9b87;">
         La Fortuna Academy · acesso restrito ao time e às mentoradas
       </p>
     </td>

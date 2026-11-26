@@ -8,14 +8,19 @@ import 'server-only';
  * estar pronta, sem quebrar nada.
  */
 
-export type Email = { para: string[]; assunto: string; texto: string };
+/**
+ * `texto` é obrigatório mesmo quando há `html`: é ele que aparece em programa
+ * de e-mail que não desenha, e é ele que segura a mensagem fora da caixa de
+ * spam, que desconfia de e-mail só em HTML.
+ */
+export type Email = { para: string[]; assunto: string; texto: string; html?: string };
 
 export function envioConfigurado(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_REMETENTE);
 }
 
 /** `true` quando saiu; `false` quando não está configurado ou o envio falhou. */
-export async function enviarEmail({ para, assunto, texto }: Email): Promise<boolean> {
+export async function enviarEmail({ para, assunto, texto, html }: Email): Promise<boolean> {
   if (!envioConfigurado() || para.length === 0) return false;
 
   const r = await fetch('https://api.resend.com/emails', {
@@ -29,6 +34,7 @@ export async function enviarEmail({ para, assunto, texto }: Email): Promise<bool
       to: para,
       subject: assunto,
       text: texto,
+      ...(html ? { html } : {}),
     }),
   }).catch(() => null);
 

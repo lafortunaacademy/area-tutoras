@@ -6,14 +6,28 @@ import type { Fatia } from './fatias';
 export type MesDeTutorias = { rotulo: string; porTutora: Fatia[] };
 
 /**
- * Quantas tutorias foram realizadas em cada mês do ciclo, empilhadas por tutora
- * — o terceiro gráfico do progresso no Notion.
+ * Quantas tutorias foram realizadas em cada mês do ciclo, empilhadas por tutora.
  *
- * Mesmas cores das roscas: a cor segue a tutora, então dá para olhar os três
- * gráficos juntos sem reaprender a legenda.
+ * A legenda das tutoras mora aqui, e não numa rosca ao lado. Enquanto as duas
+ * roscas agrupavam por tutora, uma legenda servia às duas e a este gráfico;
+ * desde que a da direita passou a agrupar por tipo de sessão, as cores daqui
+ * ficaram sem nenhuma explicação na tela.
  */
-export function TutoriasPorMes({ meses }: { meses: MesDeTutorias[] }) {
+export function TutoriasPorMes({ meses, comLegenda = false }: { meses: MesDeTutorias[]; comLegenda?: boolean }) {
   const [sobre, setSobre] = useState<number | null>(null);
+
+  // A legenda sai das próprias barras, e não de uma lista vinda de fora: assim
+  // ela nunca promete uma cor que não está desenhada aqui. Passada de fora,
+  // vinha com a Fernanda, que conduz check-ins e não aparece em tutoria
+  // nenhuma destas colunas.
+  const porTutora = new Map<string, Fatia>();
+  for (const m of meses) {
+    for (const f of m.porTutora) {
+      const ja = porTutora.get(f.rotulo);
+      porTutora.set(f.rotulo, ja ? { ...ja, total: ja.total + f.total } : { ...f });
+    }
+  }
+  const legenda = comLegenda ? [...porTutora.values()].sort((a, b) => b.total - a.total) : [];
 
   const totais = meses.map((m) => m.porTutora.reduce((s, f) => s + f.total, 0));
   const pico = Math.max(...totais, 1);
@@ -82,6 +96,18 @@ export function TutoriasPorMes({ meses }: { meses: MesDeTutorias[] }) {
           </span>
         ))}
       </div>
+
+      {legenda.length > 0 ? (
+        <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-borda pt-3">
+          {legenda.map((f) => (
+            <li key={f.rotulo} className="flex items-center gap-1.5 text-[11.5px] leading-tight">
+              <span aria-hidden className="size-2 shrink-0 rounded-sm" style={{ background: f.cor }} />
+              <span className="text-texto">{f.rotulo}</span>
+              <span className="text-texto-suave tabular-nums">{f.total}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

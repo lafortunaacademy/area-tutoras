@@ -6,14 +6,20 @@ import { tutorasDoHub } from '@/lib/notion/hub';
 import { AvisoNotion } from '@/components/AvisoNotion';
 import { Bloco } from '@/components/area-mentorada/Bloco';
 import { GaleriaTutoras } from '@/components/area-mentorada/GaleriaTutoras';
+import { noHubDaCliente } from '@/lib/foraDoHub';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Página do cartão "Tutorias" da mentorada: o HUB de tutoras.
  *
- * O conteúdo das tutorias (pré-sessões, registros) fica na área das tutoras —
+ * O conteúdo das tutorias (pré-sessões, registros) fica na área das tutoras:
  * aqui ela conhece quem acompanha a mentoria.
+ *
+ * O cardápio não é mais uma lista à parte com todas as tutoras de uma vez. Ele
+ * vive na página de cada uma, no controle, e aparece embaixo do mosaico quando
+ * a mentorada escolhe alguém. Doze cardápios abertos ao mesmo tempo eram uma
+ * parede de tabela que ninguém lia inteira.
  */
 export default async function TutoriasPage({ params }: { params: Promise<{ mentoradaId: string }> }) {
   const { mentoradaId } = await params;
@@ -35,13 +41,15 @@ export default async function TutoriasPage({ params }: { params: Promise<{ mento
       <h1 className="display text-3xl sm:text-4xl">Tutorias</h1>
       <p className="mt-1 mb-6 text-sm text-texto-suave">Conheça nosso HUB de tutoras.</p>
 
-      <Bloco icone={Users} titulo="Tutorias do HUB">
-        {tutoras instanceof Error ? (
-          <AvisoNotion erro={tutoras} detalhar={visitante.admin} />
-        ) : (
-          <GaleriaTutoras tutoras={tutoras} />
-        )}
-      </Bloco>
+      <div className="space-y-4">
+        <Bloco icone={Users} titulo="Tutorias do HUB">
+          {tutoras instanceof Error ? (
+            <AvisoNotion erro={tutoras} detalhar={visitante.admin} />
+          ) : (
+            <GaleriaTutoras tutoras={noHubDaCliente(tutoras)} />
+          )}
+        </Bloco>
+      </div>
     </div>
   );
 }

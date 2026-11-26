@@ -16,6 +16,17 @@ export type ItemMenu = { id: string; nome: string; foto: string | null };
 export type SecaoMenu = { rotulo: string; ancora?: string; rota?: string; filhos?: SecaoMenu[] };
 
 /**
+ * As partes da área da mentorada: no menu lateral, na faixa de atalhos do
+ * celular e na prévia. Uma lista só, para as três nunca discordarem.
+ */
+export const SECOES_DA_MENTORADA: SecaoMenu[] = [
+  { rotulo: 'Início' },
+  { rotulo: 'Mapa do negócio', rota: 'mapa' },
+  { rotulo: 'Seu processo de mentoria', rota: 'processo' },
+  { rotulo: 'HUB de tutoras', rota: 'tutorias' },
+];
+
+/**
  * Menu lateral com todas as mentoradas.
  *
  * São 44 nomes: sem um filtro, achar alguém vira rolagem e paciência. O filtro

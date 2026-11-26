@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { guardado } from './cache';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { getBlockChildren } from './client';
+import { getBlockChildren, type NotionBlock } from './client';
 import { carteiraDaTutora, type Mentorada } from './carteira';
 import { AREA_DE_MEMBROS } from './config';
 
@@ -66,25 +66,52 @@ export const mentoradasDoModeloNovo = cache(
 );
 
 /**
+ * As caixas que só existem no modelo novo.
+ *
+ * São três porque o modelo mudou duas vezes e as páginas antigas não foram
+ * refeitas: "Área de membros" é de 2026, "Progresso da mentoria" apareceu
+ * depois e "Sessões e tutorias da cliente" veio com o de 2027. Basta uma.
+ *
+ * "Mapa da cliente" parece servir e não serve: ele também aparece em página
+ * antiga, debaixo de "Informações para a área da tutora". Um sinal só vale
+ * quando falta no modelo velho, não quando sobra no novo.
+ */
+const SINAIS = [
+  AREA_DE_MEMBROS.callout,
+  AREA_DE_MEMBROS.calloutProgresso,
+  AREA_DE_MEMBROS.calloutSessoes,
+].map((s) => s.toLowerCase());
+
+const textoDoCallout = (b: NotionBlock) =>
+  ((b.callout as { rich_text?: { plain_text?: string }[] })?.rich_text ?? [])
+    .map((t) => t.plain_text ?? '')
+    .join('')
+    .trim()
+    .toLowerCase();
+
+const temSinal = (blocos: NotionBlock[]) =>
+  blocos.some((b) => b.type === 'callout' && SINAIS.includes(textoDoCallout(b)));
+
+/**
  * A página já está no modelo novo?
  *
- * Serve aos dois formatos: o de 2026, com a área dentro do callout "Área de
- * membros", e o de 2027, em que a própria página é a área e traz o callout
- * "Progresso da mentoria".
+ * Olha o primeiro nível e, se não achar nada, entra nas fileiras de colunas.
+ * No modelo de 2027 as caixas de cima vêm lado a lado, e uma fileira de
+ * colunas esconde o que está dentro dela de quem só lê o primeiro nível: foi
+ * assim que uma cliente criada no modelo novo não apareceu no app.
  */
 async function temAreaDeMembros(mentoradaId: string): Promise<boolean> {
   const blocos = await getBlockChildren(mentoradaId);
-  const alvos = [AREA_DE_MEMBROS.callout.toLowerCase(), AREA_DE_MEMBROS.calloutProgresso.toLowerCase()];
+  if (temSinal(blocos)) return true;
 
-  return blocos.some((b) => {
-    if (b.type !== 'callout') return false;
-    const texto = ((b.callout as { rich_text?: { plain_text?: string }[] })?.rich_text ?? [])
-      .map((t) => t.plain_text ?? '')
-      .join('')
-      .trim()
-      .toLowerCase();
-    return alvos.includes(texto);
-  });
+  const fileiras = blocos.filter((b) => b.type === 'column_list' && b.has_children);
+  for (const fileira of fileiras) {
+    const colunas = await getBlockChildren(fileira.id).catch(() => []);
+    const dentro = await Promise.all(colunas.map((c) => getBlockChildren(c.id).catch(() => [])));
+    if (dentro.some(temSinal)) return true;
+  }
+
+  return false;
 }
 
 async function emLotes<T>(itens: T[], tamanho: number, fn: (item: T) => Promise<void>): Promise<void> {

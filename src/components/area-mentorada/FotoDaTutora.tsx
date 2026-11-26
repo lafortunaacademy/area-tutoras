@@ -8,14 +8,23 @@ import { useState } from 'react';
  * Vem da mesma rota das fotos do HUB, no tamanho de avatar (uns 400 bytes).
  * Sem foto — ou se ela falhar —, fica a inicial do nome.
  */
-export function FotoDaTutora({ id, nome }: { id: string; nome: string }) {
+export function FotoDaTutora({
+  id,
+  nome,
+  tamanho = 'size-5',
+}: {
+  id: string;
+  nome: string;
+  /** O tamanho em classe, para a mesma foto servir a listas e à tela inicial. */
+  tamanho?: string;
+}) {
   const [falhou, setFalhou] = useState(false);
 
   if (falhou) {
     return (
       <span
         aria-hidden
-        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-marca-suave text-[11px] font-medium text-texto"
+        className={`flex ${tamanho} shrink-0 items-center justify-center rounded-full bg-marca-suave text-[11px] font-medium text-texto`}
       >
         {nome.charAt(0)}
       </span>
@@ -30,7 +39,7 @@ export function FotoDaTutora({ id, nome }: { id: string; nome: string }) {
       loading="lazy"
       decoding="async"
       onError={() => setFalhou(true)}
-      className="size-5 shrink-0 rounded-full bg-marca-suave object-cover object-top"
+      className={`${tamanho} shrink-0 rounded-full bg-marca-suave object-cover object-top`}
     />
   );
 }

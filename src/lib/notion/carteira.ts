@@ -4,7 +4,7 @@ import { guardado } from './cache';
 import { queryDatabase, type NotionPage } from './client';
 import { resolverDatabaseId } from './resolver';
 import { MENTORADA, STATUS_INATIVOS } from './config';
-import { corDaOpcao, iconeUrl, texto, titulo } from './props';
+import { corDaOpcao, data, iconeUrl, texto, titulo } from './props';
 
 /**
  * Quem a tutora vê.
@@ -29,6 +29,9 @@ export type Mentorada = {
   areaDaClienteIds: string[];
   /** Ícone da página dela. URL assinada, expira — só serve ao vivo. */
   foto: string | null;
+  /** "2026-03-02": começo e fim da mentoria, quando a equipe preencheu. */
+  contratoInicio: string | null;
+  contratoFim: string | null;
 };
 
 function paraMentorada(page: NotionPage): Mentorada {
@@ -41,6 +44,9 @@ function paraMentorada(page: NotionPage): Mentorada {
     corSituacao: corDaOpcao(page, MENTORADA.situacao),
     areaDaClienteIds: [page.id],
     foto: iconeUrl(page),
+    contratoInicio: data(page, MENTORADA.contrato),
+    contratoFim:
+      (page.properties?.[MENTORADA.contrato] as { date?: { end?: string | null } } | undefined)?.date?.end ?? null,
   };
 }
 

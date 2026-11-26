@@ -123,6 +123,20 @@
   /* Gráficos de barras do dashboard: verde leve para faturamento, azul leve para lucro. */
   --grafico-verde: #b3dcbb;
   --grafico-azul: #a9cbe8;
+
+  /*
+   * As duas séries dos resultados: verde no faturamento, azul no lucro, em
+   * tom pastel, como no controle.
+   *
+   * Pastel custa contraste contra o branco do cartão. O gráfico aguenta
+   * porque não depende só da cor: cada barra leva o valor escrito em cima, a
+   * legenda nomeia as séries, a ordem dentro do par é sempre a mesma e existe
+   * a visão em tabela. Dentro do pastel, estes são os dois tons mais
+   * separados que achei — quem enxerga cor e quem não enxerga distinguem os
+   * dois, que é o que não acontecia com o par anterior do controle.
+   */
+  --serie-faturamento: #aedd97;
+  --serie-lucro: #93bdf4;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -158,6 +172,9 @@
     --serie-sem: #5c4c3d;
     --grafico-verde: #8fc79b;
     --grafico-azul: #86b3dc;
+    /* No escuro o mesmo pastel já contrasta com o fundo: não precisa mudar. */
+    --serie-faturamento: #aedd97;
+    --serie-lucro: #93bdf4;
   }
 }
 
@@ -194,6 +211,9 @@
     --serie-sem: #5c4c3d;
     --grafico-verde: #8fc79b;
     --grafico-azul: #86b3dc;
+    /* No escuro o mesmo pastel já contrasta com o fundo: não precisa mudar. */
+    --serie-faturamento: #aedd97;
+    --serie-lucro: #93bdf4;
   }
 
 /*
