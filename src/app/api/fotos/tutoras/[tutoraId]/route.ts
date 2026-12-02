@@ -4,6 +4,7 @@ import { getSessao, getVisitante } from '@/lib/session';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { normalizarId } from '@/lib/notion/carteira';
 import { fotoDaTutora } from '@/lib/notion/hub';
+import { acessoDoPedido } from '@/lib/app/acesso';
 
 /**
  * A foto de uma tutora, pequena e rápida.
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // desenvolvimento a porta fica aberta, senão a prévia da tela inicial, que
   // não tem login, mostraria todas as fotos quebradas.
   const emDesenvolvimento = process.env.NODE_ENV !== 'production';
-  if (!emDesenvolvimento && !(await getSessao()) && !(await getVisitante())) {
+  if (!emDesenvolvimento && !(await getSessao()) && !(await getVisitante()) && !(await acessoDoPedido(request))) {
     return new NextResponse(null, { status: 401 });
   }
 
