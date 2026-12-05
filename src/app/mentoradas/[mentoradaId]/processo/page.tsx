@@ -37,7 +37,7 @@ export default async function ProcessoPage({
       <div className="mt-6 space-y-4">
         <div id="horas" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={Clock} titulo="Banco de horas com a Fernanda" altura="h-56" />}>
-            <SecaoBancoDeHoras mentorada={mentorada} />
+            <SecaoBancoDeHoras mentorada={mentorada} cicloPedido={cicloPedido} />
           </Suspense>
         </div>
 

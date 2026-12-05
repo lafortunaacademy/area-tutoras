@@ -18,6 +18,29 @@ import { nomeCompletoDaArea } from '@/lib/coresDasAreas';
  */
 const TOTAL_PADRAO = 15;
 
+/**
+ * O ano em que o combinado virou banco de horas.
+ *
+ * Antes dele valia a quantidade, como com as tutoras: um número de encontros
+ * de cada tipo por ano, sem contar o relógio. Um ciclo antigo precisa continuar
+ * sendo lido pela regra dele, senão a mentorada abre o ciclo de 2026 e vê horas
+ * que ninguém combinou.
+ */
+const ANO_DAS_HORAS = 2027;
+
+/**
+ * Quantos encontros de cada tipo o ano tinha, antes do banco de horas. Valia
+ * igual para todas as clientes.
+ *
+ * A Call SOS fica de fora de propósito: ela sempre foi à parte, sem cota.
+ * Continua sendo contada, como já é no banco de horas, mas não ocupa vaga de
+ * ninguém.
+ */
+const COTAS: { tipo: string; total: number }[] = [
+  { tipo: 'Planejamento', total: 4 },
+  { tipo: 'Check-in', total: 8 },
+];
+
 /** Quanto dura cada tipo de encontro, quando o controle não diz. */
 const DURACAO: Record<string, number> = {
   planejamento: 2,
@@ -44,12 +67,28 @@ export type EncontroAdvisor = {
   ehSos: boolean;
 };
 
+/** Uma linha do quadro de quantidade: "Planejamento, 2 de 4". */
+export type Cota = {
+  tipo: string;
+  total: number;
+  realizados: number;
+  /** Marcados e ainda não realizados. Aparecem como reservados, não como feitos. */
+  marcados: number;
+};
+
 export type BancoDeHoras = {
+  /** 'horas' de 2027 em diante; 'quantidade' nos ciclos anteriores. */
+  modo: 'horas' | 'quantidade';
+  /** O ciclo lido, e todos os que a mentorada tem. */
+  ciclo: string;
+  ciclos: string[];
   total: number;
   usadas: number;
   agendadas: number;
   livres: number;
   sosUsados: number;
+  /** Só no modo 'quantidade'. */
+  cotas: Cota[];
   encontros: EncontroAdvisor[];
 };
 
@@ -129,13 +168,37 @@ export function horasPrevistas(s: Pick<SessaoDaLista, 'tipo' | 'sessao' | 'tempo
   return DURACAO[tipoDoEncontro(s).toLowerCase()] ?? 0;
 }
 
-export async function bancoDeHoras(mentorada: Mentorada): Promise<BancoDeHoras> {
+/**
+ * O ano a que um ciclo pertence: aquele em que cai a maior parte das sessões
+ * dele. Ciclo sem data nenhuma é o ciclo que está começando, e segue a regra
+ * nova.
+ */
+function anoDoCiclo(sessoes: { data: string | null }[]): number {
+  const porAno = new Map<number, number>();
+  for (const s of sessoes) {
+    const ano = Number(s.data?.slice(0, 4));
+    if (ano) porAno.set(ano, (porAno.get(ano) ?? 0) + 1);
+  }
+  if (porAno.size === 0) return ANO_DAS_HORAS;
+
+  // Empate vai para o ano mais recente: um ciclo que atravessa a virada já
+  // está vivendo a regra nova.
+  return [...porAno.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
+}
+
+export async function bancoDeHoras(mentorada: Mentorada, cicloPedido?: string): Promise<BancoDeHoras> {
   const [dados, total] = await Promise.all([
     sessoesPorCiclo(mentorada).catch(() => null),
     totalDaMentorada(mentorada.id),
   ]);
 
-  const encontros: EncontroAdvisor[] = (dados?.sessoes ?? [])
+  // O banco é do ciclo, não da vida inteira: somar todos os ciclos contra um
+  // total só fazia o combinado de um ano comer o do outro.
+  const ciclos = dados?.ciclos ?? [];
+  const ciclo = cicloPedido ?? ciclos[0] ?? '';
+  const doCiclo = (dados?.sessoes ?? []).filter((s) => (s.ciclo || ciclo) === ciclo);
+
+  const encontros: EncontroAdvisor[] = doCiclo
     .filter(ehDoAdvisor)
     .map((s) => {
       const tipo = tipoDoEncontro(s);
@@ -159,15 +222,33 @@ export async function bancoDeHoras(mentorada: Mentorada): Promise<BancoDeHoras> 
   const doBanco = encontros.filter((e) => !e.ehSos);
   const usadas = doBanco.filter((e) => e.realizado).reduce((t, e) => t + (e.realizadas ?? 0), 0);
   const agendadas = doBanco.filter((e) => !e.realizado).reduce((t, e) => t + e.previstas, 0);
+  const modo = anoDoCiclo(encontros) >= ANO_DAS_HORAS ? 'horas' : 'quantidade';
 
   return {
+    modo,
+    ciclo,
+    ciclos,
     total,
     usadas,
     agendadas,
     livres: Math.max(total - usadas - agendadas, 0),
     sosUsados: encontros.filter((e) => e.ehSos && e.realizado).length,
+    cotas: modo === 'quantidade' ? cotasDoCiclo(encontros) : [],
     encontros,
   };
+}
+
+/** As cotas do ano antigo, com o que já foi feito e o que está marcado. */
+function cotasDoCiclo(encontros: EncontroAdvisor[]): Cota[] {
+  return COTAS.map(({ tipo, total }) => {
+    const deste = encontros.filter((e) => e.tipo.trim().toLowerCase() === tipo.toLowerCase());
+    return {
+      tipo,
+      total,
+      realizados: deste.filter((e) => e.realizado).length,
+      marcados: deste.filter((e) => !e.realizado).length,
+    };
+  });
 }
 
 /**

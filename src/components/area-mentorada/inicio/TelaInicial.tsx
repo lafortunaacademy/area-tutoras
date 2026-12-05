@@ -20,7 +20,12 @@ export type DadosDaTelaInicial = {
   contrato: { inicio: string | null; fim: string | null };
   /** Tutorias do ciclo: as com as tutoras, sem as com a Fernanda. */
   tutorias: { feitas: number; total: number };
-  horas: { livres: string; gastas: string; usado: number; total: string };
+  /**
+   * O medidor dos encontros com a Fernanda. Ele conta horas de 2027 em diante
+   * e quantidade de encontros nos ciclos anteriores, então o rótulo e as duas
+   * legendas vêm prontos de quem leu o ciclo.
+   */
+  horas: { rotulo: string; dentro: string; usado: number; legenda: [string, string] };
   encontros: {
     id: string;
     /** O tipo: Check-in, Planejamento, Criação, Tutoria. É o que ela procura. */
@@ -34,9 +39,6 @@ export type DadosDaTelaInicial = {
   /** Os mesmos cartões da página de projetos: área, tutoras e o quanto andou. */
   projetos: ProjetoNaTela[];
 };
-
-/** "12h" vira "12": dentro do anel a unidade só ocuparia espaço. */
-const semH = (v: string) => v.replace(/h$/i, '');
 
 export function TelaInicial({
   dados,
@@ -87,9 +89,9 @@ export function TelaInicial({
             <li>
               <Medidor
                 preenchido={dados.horas.usado}
-                dentro={`${semH(dados.horas.gastas)}/${semH(dados.horas.total)}`}
-                rotulo="Horas com a Fernanda"
-                legenda={[`${dados.horas.gastas} ocupadas`, `${dados.horas.livres} livres`]}
+                dentro={dados.horas.dentro}
+                rotulo={dados.horas.rotulo}
+                legenda={dados.horas.legenda}
                 href={`/mentoradas/${mentoradaId}/processo#horas`}
               />
             </li>

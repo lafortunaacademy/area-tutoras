@@ -15,7 +15,7 @@ import { gestaoDeResultados, type GestaoDeResultados } from '@/lib/notion/gestao
 import { tarefasDaMentorada } from '@/lib/notion/tarefas';
 import { projetosDaMentorada } from '@/lib/notion/projetos';
 import { marcosDaMentorada } from '@/lib/notion/marcos';
-import { bancoDeHoras } from '@/lib/notion/bancoDeHoras';
+import { bancoDeHoras, type BancoDeHoras as Banco } from '@/lib/notion/bancoDeHoras';
 import { Projetos } from '@/components/area-mentorada/Projetos';
 import { TelaInicial } from '@/components/area-mentorada/inicio/TelaInicial';
 import { mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
@@ -60,6 +60,42 @@ export function Carregando({ icone, titulo, altura }: { icone: typeof CircleDot;
 
 /** Quantas sessões as fatias somam. */
 const somar = (fatias: { total: number }[]) => fatias.reduce((n, f) => n + f.total, 0);
+
+/**
+ * O medidor dos encontros com a Fernanda, na tela inicial.
+ *
+ * Ele conta duas coisas diferentes conforme o ciclo: horas de 2027 em diante,
+ * encontros nos ciclos anteriores. Escrever "horas" num ciclo de quantidade
+ * seria inventar um combinado que a mentorada nunca teve.
+ */
+function medidorDaFernanda(banco: Banco | null) {
+  if (!banco) {
+    return { rotulo: 'Com a Fernanda', dentro: '—', usado: 0, legenda: ['—', '—'] as [string, string] };
+  }
+
+  if (banco.modo === 'quantidade') {
+    const total = banco.cotas.reduce((n, c) => n + c.total, 0);
+    const feitos = banco.cotas.reduce((n, c) => n + c.realizados, 0);
+    return {
+      rotulo: 'Encontros com a Fernanda',
+      dentro: `${feitos}/${total}`,
+      usado: total > 0 ? (feitos / total) * 100 : 0,
+      legenda: [`${feitos} realizados`, `${Math.max(total - feitos, 0)} a realizar`] as [string, string],
+    };
+  }
+
+  const gastas = banco.usadas + banco.agendadas;
+  return {
+    rotulo: 'Horas com a Fernanda',
+    dentro: `${semH(emHoras(gastas))}/${semH(emHoras(banco.total))}`,
+    // A fatia cheia é o que já saiu do banco: usado mais reservado.
+    usado: banco.total > 0 ? (gastas / banco.total) * 100 : 0,
+    legenda: [`${emHoras(gastas)} ocupadas`, `${emHoras(banco.livres)} livres`] as [string, string],
+  };
+}
+
+/** "9h" vira "9" dentro do anel, onde o "h" só rouba espaço. */
+const semH = (t: string) => t.replace(/h$/, '');
 
 export async function SecaoProgresso({ mentorada, cicloPedido }: { mentorada: Mentorada; cicloPedido?: string }) {
   const { todos, dela } = await ciclos(mentorada);
@@ -310,14 +346,40 @@ export function nomesDaLista(nomes: Map<string, string>, id: string): string {
   return (nomes.get(id) ?? nomes.get(normalizarId(id)) ?? '').trim();
 }
 
-export async function SecaoBancoDeHoras({ mentorada }: { mentorada: Mentorada }) {
-  const banco = await bancoDeHoras(mentorada).catch(() => null);
+export async function SecaoBancoDeHoras({
+  mentorada,
+  cicloPedido,
+}: {
+  mentorada: Mentorada;
+  cicloPedido?: string;
+}) {
+  const { todos, dela } = await ciclos(mentorada);
+  const ciclo = cicloEscolhido(todos, dela, cicloPedido);
+  const banco = await bancoDeHoras(mentorada, ciclo).catch(() => null);
+
+  // O título segue a régua do ciclo: num ciclo antigo não havia banco de horas
+  // nenhum, e chamar aquilo de banco seria descrever errado o que está na tela.
+  const porHoras = banco?.modo !== 'quantidade';
 
   return (
     <Bloco
       icone={Clock}
-      titulo="Banco de horas com a Fernanda"
-      descricao="Os encontros do ano com ela: o que já foi usado, o que está reservado e o que sobra."
+      titulo={porHoras ? 'Banco de horas com a Fernanda' : 'Encontros com a Fernanda'}
+      descricao={
+        porHoras
+          ? 'Os encontros do ano com ela: o que já foi usado, o que está reservado e o que sobra.'
+          : 'Os encontros do ano com ela: quantos já aconteceram e quantos ainda cabem.'
+      }
+      acao={
+        <SeletorDeAno
+          anos={todos}
+          selecionado={ciclo}
+          caminho={`/mentoradas/${mentorada.id}/processo`}
+          parametro="ciclo"
+          ancora="horas"
+          mesmoComUm
+        />
+      }
     >
       {banco ? (
         <BancoDeHoras banco={banco} />
@@ -625,13 +687,7 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
         nome: mentorada.nome.split(' ')[0],
         contrato: { inicio: mentorada.contratoInicio, fim: mentorada.contratoFim },
         tutorias: { feitas: tutoriasFeitas, total: tutoriasDoCiclo.length },
-        horas: {
-          livres: banco ? emHoras(banco.livres) : '—',
-          gastas: banco ? emHoras(banco.usadas + banco.agendadas) : '—',
-          // A fatia cheia é o que já saiu do banco: usado mais reservado.
-          usado: banco && banco.total > 0 ? ((banco.usadas + banco.agendadas) / banco.total) * 100 : 0,
-          total: banco ? emHoras(banco.total) : '—',
-        },
+        horas: medidorDaFernanda(banco),
         encontros,
         tarefas: [],
         areas,
