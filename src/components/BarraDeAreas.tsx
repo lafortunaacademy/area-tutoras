@@ -95,10 +95,14 @@ export function BarraDeAreas({
   const partes = (raiz: string) => {
     if (secoesDaMentorada.length === 0) return null;
 
+    // O ano escolhido acompanha, como no menu lateral e na faixa do celular.
+    const ciclo = busca2.get('ciclo');
+    const comCiclo = ciclo ? `?ciclo=${encodeURIComponent(ciclo)}` : '';
+
     return (
       <ul className="my-1 ml-3 space-y-px">
         {secoesDaMentorada.map((sec) => {
-          const destino = `${raiz}${sec.rota ? `/${sec.rota}` : ''}${sec.ancora ? `#${sec.ancora}` : ''}`;
+          const destino = `${raiz}${sec.rota ? `/${sec.rota}` : ''}${comCiclo}${sec.ancora ? `#${sec.ancora}` : ''}`;
           const naRota = sec.rota ? caminho.startsWith(`${raiz}/${sec.rota}`) : false;
           return (
             <li key={sec.rotulo}>

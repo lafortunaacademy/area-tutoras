@@ -634,9 +634,15 @@ export function DashboardVazio({ ano }: { ano: string }) {
  * consultas. Dividir em blocos independentes faria a mesma leitura do
  * controle quatro vezes para desenhar uma tela que a pessoa lê de uma vez.
  */
-export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
-  const { todos, dela } = await ciclos(mentorada);
-  const ciclo = cicloEscolhido(todos, dela);
+export async function SecaoInicio({
+  mentorada,
+  cicloPedido,
+}: {
+  mentorada: Mentorada;
+  cicloPedido?: string;
+}) {
+  const { todos, dela, rotulo } = await ciclos(mentorada);
+  const ciclo = cicloEscolhido(todos, dela, cicloPedido);
 
   // Quem lista as tarefas é a própria SecaoTarefas, que além de mostrar também
   // marca e desmarca. Mesmo assim elas são lidas aqui: o medidor do topo conta
@@ -644,7 +650,7 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
   // para todas as mentoradas, com a lista cheia logo abaixo. A leitura é a
   // mesma, guardada, então não custa uma segunda ida ao controle.
   const [banco, dados, projetos, areas, advisor, tutoras, tarefas] = await Promise.all([
-    bancoDeHoras(mentorada).catch(() => null),
+    bancoDeHoras(mentorada, ciclo).catch(() => null),
     sessoesPorCiclo(mentorada).catch(() => null),
     projetosDaMentorada(mentorada.id).catch(() => []),
     mapaDoNegocio(mentorada.id).catch(() => []),
@@ -679,6 +685,8 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
 
   // Os mesmos cartões da página de projetos: na tela inicial ela reconhece o
   // projeto pela área e por quem está nele, não só pelo nome.
+  const doCiclo = (dados?.sessoes ?? []).filter((s) => s.ciclo === ciclo);
+
   const emAndamento = projetos.map((p) => ({
     id: p.id,
     nome: p.nome,
@@ -686,7 +694,7 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
     status: p.status,
     corStatus: p.corStatus,
     tutoras: tutorasDoProjeto(tutoras, p.tutoraIds),
-    realizadas: (dados?.sessoes ?? []).filter(
+    realizadas: doCiclo.filter(
       (s) => normalizarId(s.projetoId ?? '') === normalizarId(p.id) && s.status === TUTORIA_REALIZADA,
     ).length,
     planejadas: p.planejadas,
@@ -706,8 +714,19 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
         tarefas: (tarefas ?? []).map((t) => ({ id: t.id, tarefa: t.tarefa, origem: '', feita: t.feita })),
         areas,
         projetos: emAndamento,
+        ciclo,
       }}
       tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes />}
+      seletor={
+        <SeletorDeAno
+          anos={todos}
+          selecionado={ciclo}
+          caminho={`/mentoradas/${mentorada.id}`}
+          parametro="ciclo"
+          rotulo={rotulo}
+          mesmoComUm
+        />
+      }
     />
   );
 }

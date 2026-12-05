@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import type { SecaoMenu } from '@/components/MenuMentoradas';
 import { rolarAte } from '@/lib/ancora';
 
@@ -14,6 +14,7 @@ import { rolarAte } from '@/lib/ancora';
  */
 export function AtalhosNoCelular({ base, secoes }: { base: string; secoes: SecaoMenu[] }) {
   const caminho = usePathname();
+  const ciclo = useSearchParams().get('ciclo');
   useAncoraDaPagina();
 
   // Só dentro da área de uma mentorada: é lá que estas seções existem.
@@ -22,6 +23,8 @@ export function AtalhosNoCelular({ base, secoes }: { base: string; secoes: Secao
 
   const raiz = `${base}/${caminho.slice(base.length + 1).split('/')[0]}`;
   const itens = secoes.flatMap((s) => [s, ...(s.filhos ?? [])]);
+  // Mesma regra do menu de cima: o ano escolhido vai junto para a próxima página.
+  const comCiclo = ciclo ? `?ciclo=${encodeURIComponent(ciclo)}` : '';
 
   return (
     <nav
@@ -29,7 +32,7 @@ export function AtalhosNoCelular({ base, secoes }: { base: string; secoes: Secao
       className="-mx-4 mb-6 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:hidden"
     >
       {itens.map((s) => {
-        const href = `${raiz}${s.rota ? `/${s.rota}` : ''}${s.ancora ? `#${s.ancora}` : ''}`;
+        const href = `${raiz}${s.rota ? `/${s.rota}` : ''}${comCiclo}${s.ancora ? `#${s.ancora}` : ''}`;
         const aqui = s.rota ? caminho.startsWith(`${raiz}/${s.rota}`) : caminho === raiz;
 
         return (

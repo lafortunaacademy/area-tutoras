@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Home, Search, Users } from 'lucide-react';
 import { iniciais } from '@/lib/iniciais';
 import { rolarAte } from '@/lib/ancora';
@@ -180,10 +180,16 @@ function ListaDeSecoes({
 }) {
   const ancora = useAncora();
 
+  // O ano escolhido viaja junto. Quem clicou em 2026 na tela inicial quer ver
+  // 2026 no processo também: sem isto cada página voltaria sozinha para o ciclo
+  // atual, e a escolha pareceria não ter pegado.
+  const ciclo = useSearchParams().get('ciclo');
+  const comCiclo = ciclo ? `?ciclo=${encodeURIComponent(ciclo)}` : '';
+
   return (
     <ul className={`space-y-px border-l border-borda ${className}`}>
       {secoes.map((s) => {
-        const href = `${prefixo}${s.rota ? `/${s.rota}` : ''}${s.ancora ? `#${s.ancora}` : ''}`;
+        const href = `${prefixo}${s.rota ? `/${s.rota}` : ''}${comCiclo}${s.ancora ? `#${s.ancora}` : ''}`;
         const naRota = s.rota
           ? caminho.startsWith(`${prefixo}/${s.rota}`)
           : Boolean(s.ancora) && s.ancora === ancora && caminho === prefixo;
