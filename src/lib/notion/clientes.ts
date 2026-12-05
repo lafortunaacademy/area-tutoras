@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { queryDatabase } from './client';
 import { resolverDatabaseId } from './resolver';
 import { CRM } from './config';
+import { mentoradasDoModeloNovo } from './modelo';
 import { normalizarId } from './carteira';
 import { relationIds, texto, titulo } from './props';
 
@@ -76,6 +77,18 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
   const cadastros = await cadastrosDasClientes();
   const doCadastro = cadastros.filter((c) => c.email && c.areaId);
 
+  // Só entra quem já está no modelo novo da área de membros.
+  //
+  // O cadastro tem cliente de 2024 em diante, e nove delas continuam com a
+  // área ligada. Sem este corte, todas ganhariam acesso de uma vez na primeira
+  // vez que a automação rodasse. O modelo da área é o sinal certo: ele diz que
+  // a área está pronta para ser aberta, e não só que a linha existe.
+  //
+  // Falhou a leitura do modelo? Ninguém é liberado. Numa lista vazia por erro,
+  // abrir para todo mundo seria o pior dos dois enganos.
+  const novas = await mentoradasDoModeloNovo().catch(() => null);
+  const podeEntrar = novas && new Set(novas.map((m) => normalizarId(m.id)));
+
   const db = supabaseAdmin();
   const { data: atuais } = await db
     .from('mentoradas_acesso')
@@ -95,6 +108,10 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
     const daMentorada = existentes.find((a) => a.mentoradaId === c.areaId);
 
     if (!daMentorada) {
+      // Área ainda no modelo antigo: nada a fazer. Quando ela for migrada, a
+      // próxima passada libera sozinha.
+      if (!podeEntrar?.has(c.areaId!)) continue;
+
       // Pode já existir um acesso manual com esse mesmo e-mail: aí não há o que fazer.
       const { data: mesmoEmail } = await db.from('mentoradas_acesso').select('id').eq('email', c.email).maybeSingle();
       if (mesmoEmail) continue;
@@ -129,6 +146,8 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
     liberados,
     trocados,
     removidos,
+    // A lista de "sem área" continua sendo a do cadastro inteiro: ela existe
+    // para você enxergar o que falta ligar, e não para decidir quem entra.
     semArea: cadastros.filter((c) => c.email && !c.areaId),
   };
 }
