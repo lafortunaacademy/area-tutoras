@@ -34,6 +34,24 @@ export async function cadastrosDasClientes(): Promise<Cadastro[]> {
   }));
 }
 
+/**
+ * O usuário de login da cliente.
+ *
+ * Autorizar e conseguir entrar são duas coisas: a linha em `mentoradas_acesso`
+ * diz de quem é a área, e o usuário do Supabase é o que permite pedir o
+ * código. Ninguém se cadastra sozinho na porta de entrada, então quem libera
+ * cria os dois. Sem isso, a cliente que vem pela automação do CRM fica
+ * autorizada e mesmo assim ouve que o link não pôde ser enviado.
+ *
+ * Já existir não é erro: é só uma cliente que já tinha login.
+ */
+async function criarLogin(email: string): Promise<void> {
+  const { error } = await supabaseAdmin().auth.admin.createUser({ email, email_confirm: true });
+  if (error && !/already|exists|registered/i.test(error.message)) {
+    console.error('[clientes] não criei o login de', email, error.message);
+  }
+}
+
 export type AcessoLiberado = { email: string; nome: string; mentoradaId: string };
 
 export type ResultadoDosAcessos = {
@@ -84,12 +102,14 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
       await db
         .from('mentoradas_acesso')
         .insert({ email: c.email, nome: c.nome, notion_page_id: c.areaId, ativa: true, origem: 'cadastro' });
+      await criarLogin(c.email);
       liberados.push({ email: c.email, nome: c.nome, mentoradaId: c.areaId! });
       continue;
     }
 
     if (daMentorada.email !== c.email) {
       await db.from('mentoradas_acesso').update({ email: c.email, nome: c.nome }).eq('id', daMentorada.id);
+      await criarLogin(c.email);
       trocados.push({ de: daMentorada.email, para: c.email, nome: c.nome });
     }
   }
