@@ -27,6 +27,7 @@ import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import { SessoesEmAbas } from '@/components/area-mentorada/SessoesEmAbas';
 import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { anosDosCiclos, sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
+import { noAno } from '@/lib/ano';
 import { ADVISOR, ordenarCiclos, SEM_TUTORA, TUTORIA_REALIZADA } from '@/lib/notion/config';
 import { advisorDoHub } from '@/lib/notion/hub';
 import { Resultados, type DadosDeResultados } from '@/components/area-mentorada/Resultados';
@@ -232,9 +233,13 @@ export function realizadasPorMes(
  * dela. Ciclo que ninguém marcou ainda não aparece — o botão abriria uma tela
  * vazia.
  */
-export async function ciclos(
-  mentorada: Mentorada,
-): Promise<{ todos: string[]; dela: string[]; rotulo: (ciclo: string) => string }> {
+export async function ciclos(mentorada: Mentorada): Promise<{
+  todos: string[];
+  dela: string[];
+  rotulo: (ciclo: string) => string;
+  /** O ano do ciclo, quando dá para saber: é por ele que o resto da área filtra. */
+  ano: (ciclo: string) => number | null;
+}> {
   const dados = await sessoesPorCiclo(mentorada).catch(() => null);
   const dela = ordenarCiclos(dados?.ciclos ?? []);
 
@@ -242,9 +247,13 @@ export async function ciclos(
   // que viveu. Ciclo sem data nenhuma para se apoiar continua pelo nome, que é
   // menos útil mas nunca é mentira.
   const anos = anosDosCiclos(dados?.sessoes ?? [], dela);
-  const rotulo = (ciclo: string) => String(anos.get(ciclo) ?? ciclo);
 
-  return { todos: dela, dela, rotulo };
+  return {
+    todos: dela,
+    dela,
+    rotulo: (ciclo) => String(anos.get(ciclo) ?? ciclo),
+    ano: (ciclo) => anos.get(ciclo) ?? null,
+  };
 }
 
 /**
@@ -257,7 +266,16 @@ export function cicloEscolhido(todos: string[], dela: string[], pedido?: string)
   return dela[0] ?? todos[0] ?? '';
 }
 
-export async function SecaoPlanejamento({ mentorada, detalhar }: { mentorada: Mentorada; detalhar: boolean }) {
+export async function SecaoPlanejamento({
+  mentorada,
+  detalhar,
+  ano,
+}: {
+  mentorada: Mentorada;
+  detalhar: boolean;
+  /** O ano aberto na área: quando vem, é ele que manda, e não os botões da tabela. */
+  ano?: number | null;
+}) {
   // O cenário atual saiu daqui: desde o modelo de 2027 ele é escrito área por
   // área, dentro do Mapa da cliente, e repetir um cartão de cenário solto
   // criava duas versões da mesma leitura.
@@ -277,7 +295,7 @@ export async function SecaoPlanejamento({ mentorada, detalhar }: { mentorada: Me
             Os objetivos ainda não estão ligados à área desta mentorada.
           </p>
         ) : (
-          <ObjetivosPorAno objetivos={plano} />
+          <ObjetivosPorAno objetivos={plano} fixo={ano} />
         )}
       </div>
     </Bloco>
@@ -402,17 +420,28 @@ export async function SecaoTarefas({
   mentoradaId,
   semMoldura = false,
   soPendentes = false,
+  ano,
 }: {
   mentoradaId: string;
   /** Na tela inicial as tarefas já vêm dentro de um cartão, sem outro em volta. */
   semMoldura?: boolean;
   /** Na tela inicial só interessa o que falta fazer; o histórico fica na página. */
   soPendentes?: boolean;
+  /** O ano aberto na área. Tarefa sem prazo aparece em qualquer ano. */
+  ano?: number | null;
 }) {
-  const [tarefas, projetos] = await Promise.all([
+  const [todasAsTarefas, todosOsProjetos] = await Promise.all([
     tarefasDaMentorada(mentoradaId).catch(() => null),
     projetosDaMentorada(mentoradaId).catch(() => []),
   ]);
+
+  // O ano escolhido manda aqui também: a tarefa entra pelo prazo e o projeto
+  // pelo período. Sem prazo ou sem período, continua aparecendo — o que falta
+  // preencher no controle não pode sumir da tela da mentorada.
+  const tarefas = ano && todasAsTarefas
+    ? todasAsTarefas.filter((t) => noAno(ano, t.prazo, t.prazo))
+    : todasAsTarefas;
+  const projetos = ano ? todosOsProjetos.filter((p) => noAno(ano, p.inicio, p.fim)) : todosOsProjetos;
 
   const moldura = (dentro: React.ReactNode) =>
     semMoldura ? dentro : (
@@ -641,8 +670,9 @@ export async function SecaoInicio({
   mentorada: Mentorada;
   cicloPedido?: string;
 }) {
-  const { todos, dela, rotulo } = await ciclos(mentorada);
+  const { todos, dela, rotulo, ano: anoDoCiclo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela, cicloPedido);
+  const ano = anoDoCiclo(ciclo);
 
   // Quem lista as tarefas é a própria SecaoTarefas, que além de mostrar também
   // marca e desmarca. Mesmo assim elas são lidas aqui: o medidor do topo conta
@@ -687,7 +717,7 @@ export async function SecaoInicio({
   // projeto pela área e por quem está nele, não só pelo nome.
   const doCiclo = (dados?.sessoes ?? []).filter((s) => s.ciclo === ciclo);
 
-  const emAndamento = projetos.map((p) => ({
+  const emAndamento = (ano ? projetos.filter((p) => noAno(ano, p.inicio, p.fim)) : projetos).map((p) => ({
     id: p.id,
     nome: p.nome,
     area: p.area,
@@ -711,12 +741,14 @@ export async function SecaoInicio({
         encontros,
         // Só o medidor usa esta lista; a de verdade, que marca e desmarca, vai
         // em `tarefas` logo abaixo. Por isso a origem não é preenchida aqui.
-        tarefas: (tarefas ?? []).map((t) => ({ id: t.id, tarefa: t.tarefa, origem: '', feita: t.feita })),
+        tarefas: (tarefas ?? [])
+          .filter((t) => !ano || noAno(ano, t.prazo, t.prazo))
+          .map((t) => ({ id: t.id, tarefa: t.tarefa, origem: '', feita: t.feita })),
         areas,
         projetos: emAndamento,
         ciclo,
       }}
-      tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes />}
+      tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes ano={ano} />}
       seletor={
         <SeletorDeAno
           anos={todos}

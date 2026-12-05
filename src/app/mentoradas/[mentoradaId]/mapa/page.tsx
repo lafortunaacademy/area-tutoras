@@ -12,7 +12,17 @@ import { Bloco } from '@/components/area-mentorada/Bloco';
 import { MapaDoNegocio } from '@/components/area-mentorada/MapaDoNegocio';
 import { Projetos } from '@/components/area-mentorada/Projetos';
 import { AvisoNotion } from '@/components/AvisoNotion';
-import { Carregando, SecaoDashboard, SecaoPlanejamento, SecaoTarefas, tutorasDoProjeto } from '../secoes';
+import {
+  Carregando,
+  SecaoDashboard,
+  SecaoPlanejamento,
+  SecaoTarefas,
+  ciclos,
+  cicloEscolhido,
+  tutorasDoProjeto,
+} from '../secoes';
+import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
+import { noAno } from '@/lib/ano';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,22 +37,26 @@ export default async function MapaPage({
   searchParams,
 }: {
   params: Promise<{ mentoradaId: string }>;
-  searchParams: Promise<{ ano?: string }>;
+  searchParams: Promise<{ ano?: string; ciclo?: string }>;
 }) {
   const { mentoradaId } = await params;
-  const { ano: anoPedido } = await searchParams;
+  const { ano: anoPedido, ciclo: cicloPedido } = await searchParams;
   const visitante = await exigirAcessoAMentorada(mentoradaId);
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
-  const [areas, projetos, dados, nomes] = await Promise.all([
+  const [areas, projetos, dados, nomes, osCiclos] = await Promise.all([
     mapaDoNegocio(mentorada.id).catch((e) => e as Error),
     projetosDaMentorada(mentorada.id).catch(() => []),
     sessoesPorCiclo(mentorada).catch(() => null),
     nomesDasTutoras().catch(() => new Map<string, string>()),
+    ciclos(mentorada),
   ]);
 
+  const ciclo = cicloEscolhido(osCiclos.todos, osCiclos.dela, cicloPedido);
+  const ano = osCiclos.ano(ciclo);
+
   const sessoes = dados?.sessoes ?? [];
-  const naTela = projetos.map((p) => ({
+  const naTela = (ano ? projetos.filter((p) => noAno(ano, p.inicio, p.fim)) : projetos).map((p) => ({
     id: p.id,
     nome: p.nome,
     area: p.area,
@@ -64,6 +78,18 @@ export default async function MapaPage({
           Cada área com o status de agora, o que está sendo trabalhado e o que ainda é um gargalo. Toque em
           ver detalhes.
         </p>
+
+        {/* O mesmo botão da tela inicial: a escolha de ano é uma só na área. */}
+        <div className="mt-4">
+          <SeletorDeAno
+            anos={osCiclos.todos}
+            selecionado={ciclo}
+            caminho={`/mentoradas/${mentorada.id}/mapa`}
+            parametro="ciclo"
+            rotulo={osCiclos.rotulo}
+            mesmoComUm
+          />
+        </div>
       </div>
 
       <Bloco icone={MapaIcone} titulo="Mapa da mentorada">
@@ -85,18 +111,18 @@ export default async function MapaPage({
           é do que esta página trata. */}
       <div id="planejamento" className="scroll-mt-6">
         <Suspense fallback={<Carregando icone={Target} titulo="Planejamento estratégico" altura="h-48" />}>
-          <SecaoPlanejamento mentorada={mentorada} detalhar={visitante.admin} />
+          <SecaoPlanejamento mentorada={mentorada} detalhar={visitante.admin} ano={ano} />
         </Suspense>
       </div>
 
       {/* A base inteira das tarefas mora aqui; na tela inicial fica só o que
           falta fazer. */}
       <Suspense fallback={<Carregando icone={ListChecks} titulo="Tarefas da mentoria" altura="h-48" />}>
-        <SecaoTarefas mentoradaId={mentorada.id} />
+        <SecaoTarefas mentoradaId={mentorada.id} ano={ano} />
       </Suspense>
 
       <Suspense fallback={<Carregando icone={Flag} titulo="Marcos & Conquistas" altura="h-48" />}>
-        <SecaoDashboard mentoradaId={mentorada.id} anoPedido={anoPedido} />
+        <SecaoDashboard mentoradaId={mentorada.id} anoPedido={anoPedido ?? (ano ? String(ano) : undefined)} />
       </Suspense>
     </div>
   );
