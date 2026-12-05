@@ -84,6 +84,51 @@ export type ParteDaSessao = 'resumo' | 'anotacoes' | 'transcricao' | 'gravacao';
 export const LIMITE_DO_VIDEO = 4 * 1024 * 1024;
 
 /**
+ * Em que ano cada ciclo aconteceu.
+ *
+ * "Ciclo 2" não diz nada para a mentorada: ela sabe o ano em que viveu aquilo,
+ * não o número que a equipe deu. O ano sai das datas das sessões do ciclo, pelo
+ * ano que mais aparece — uma sessão remarcada para janeiro não muda o ano de um
+ * ciclo inteiro.
+ *
+ * Um ciclo onde ninguém preencheu data nenhuma ainda assim ganha ano: um ciclo
+ * é um ano, então ele é contado a partir do ciclo datado mais próximo. Sem
+ * nenhuma data em lugar nenhum não há o que inventar, e o ciclo fica de fora —
+ * quem chama é que decide o que mostrar no lugar.
+ */
+export function anosDosCiclos(
+  sessoes: { ciclo: string; data: string | null }[],
+  ciclos: string[],
+): Map<string, number> {
+  const numero = (c: string) => Number(c.match(/\d+/)?.[0] ?? 0);
+
+  const medido = new Map<string, number>();
+  for (const c of ciclos) {
+    const porAno = new Map<number, number>();
+    for (const s of sessoes) {
+      if (s.ciclo !== c) continue;
+      const ano = Number(s.data?.slice(0, 4));
+      if (ano) porAno.set(ano, (porAno.get(ano) ?? 0) + 1);
+    }
+    const mais = [...porAno.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+    if (mais) medido.set(c, mais[0]);
+  }
+
+  const ancoras = ciclos.filter((c) => medido.has(c) && numero(c));
+  if (ancoras.length === 0) return medido;
+
+  const anos = new Map(medido);
+  for (const c of ciclos) {
+    if (anos.has(c) || !numero(c)) continue;
+    const perto = ancoras.reduce((a, b) =>
+      Math.abs(numero(b) - numero(c)) < Math.abs(numero(a) - numero(c)) ? b : a,
+    );
+    anos.set(c, medido.get(perto)! + (numero(c) - numero(perto)));
+  }
+  return anos;
+}
+
+/**
  * Todas as sessões da mentorada, de todos os ciclos, com os anos em que ela
  * teve sessões (o mais recente primeiro). Sessão sem ciclo conta no ciclo
  * atual, como no progresso da mentoria.

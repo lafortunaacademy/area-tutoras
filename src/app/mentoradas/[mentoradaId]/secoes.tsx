@@ -26,7 +26,7 @@ import { normalizarId } from '@/lib/notion/carteira';
 import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import { SessoesEmAbas } from '@/components/area-mentorada/SessoesEmAbas';
 import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
-import { sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
+import { anosDosCiclos, sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
 import { ADVISOR, ordenarCiclos, SEM_TUTORA, TUTORIA_REALIZADA } from '@/lib/notion/config';
 import { advisorDoHub } from '@/lib/notion/hub';
 import { Resultados, type DadosDeResultados } from '@/components/area-mentorada/Resultados';
@@ -98,7 +98,7 @@ function medidorDaFernanda(banco: Banco | null) {
 const semH = (t: string) => t.replace(/h$/, '');
 
 export async function SecaoProgresso({ mentorada, cicloPedido }: { mentorada: Mentorada; cicloPedido?: string }) {
-  const { todos, dela } = await ciclos(mentorada);
+  const { todos, dela, rotulo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela, cicloPedido);
   const [progresso, dados] = await Promise.all([
     progressoDaMentoria(mentorada, ciclo).catch(() => null),
@@ -117,9 +117,10 @@ export async function SecaoProgresso({ mentorada, cicloPedido }: { mentorada: Me
         <SeletorDeAno
           anos={todos}
           selecionado={ciclo}
-          caminho={`/mentoradas/${mentorada.id}`}
+          caminho={`/mentoradas/${mentorada.id}/processo`}
           parametro="ciclo"
           ancora="progresso"
+          rotulo={rotulo}
           mesmoComUm
         />
       }
@@ -173,7 +174,7 @@ export async function SecaoSessoes({
   detalhar: boolean;
 }) {
   const dados = await sessoesPorCiclo(mentorada).catch((e) => e as Error);
-  const { todos, dela } = await ciclos(mentorada);
+  const { todos, dela, rotulo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela, cicloPedido);
   const sessoes = dados instanceof Error ? dados : dados.sessoes.filter((s) => s.ciclo === ciclo);
 
@@ -182,7 +183,7 @@ export async function SecaoSessoes({
       icone={Video}
       titulo="Sessões e tutorias"
       descricao="As sessões do ciclo, separadas entre quem conduz."
-      acao={<span className="text-xs whitespace-nowrap text-texto-suave">{ciclo}</span>}
+      acao={<span className="text-xs whitespace-nowrap text-texto-suave">{rotulo(ciclo)}</span>}
     >
       {sessoes instanceof Error ? (
         <AvisoNotion erro={sessoes} detalhar={detalhar} />
@@ -231,13 +232,19 @@ export function realizadasPorMes(
  * dela. Ciclo que ninguém marcou ainda não aparece — o botão abriria uma tela
  * vazia.
  */
-export async function ciclos(mentorada: Mentorada): Promise<{ todos: string[]; dela: string[] }> {
-  const dela = ordenarCiclos(
-    await sessoesPorCiclo(mentorada)
-      .then((d) => d.ciclos)
-      .catch(() => [] as string[]),
-  );
-  return { todos: dela, dela };
+export async function ciclos(
+  mentorada: Mentorada,
+): Promise<{ todos: string[]; dela: string[]; rotulo: (ciclo: string) => string }> {
+  const dados = await sessoesPorCiclo(mentorada).catch(() => null);
+  const dela = ordenarCiclos(dados?.ciclos ?? []);
+
+  // O botão mostra o ano, não o número do ciclo: é assim que ela se lembra do
+  // que viveu. Ciclo sem data nenhuma para se apoiar continua pelo nome, que é
+  // menos útil mas nunca é mentira.
+  const anos = anosDosCiclos(dados?.sessoes ?? [], dela);
+  const rotulo = (ciclo: string) => String(anos.get(ciclo) ?? ciclo);
+
+  return { todos: dela, dela, rotulo };
 }
 
 /**
@@ -353,7 +360,7 @@ export async function SecaoBancoDeHoras({
   mentorada: Mentorada;
   cicloPedido?: string;
 }) {
-  const { todos, dela } = await ciclos(mentorada);
+  const { todos, dela, rotulo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela, cicloPedido);
   const banco = await bancoDeHoras(mentorada, ciclo).catch(() => null);
 
@@ -377,6 +384,7 @@ export async function SecaoBancoDeHoras({
           caminho={`/mentoradas/${mentorada.id}/processo`}
           parametro="ciclo"
           ancora="horas"
+          rotulo={rotulo}
           mesmoComUm
         />
       }
