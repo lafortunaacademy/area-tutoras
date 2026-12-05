@@ -630,15 +630,19 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
   const { todos, dela } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela);
 
-  // As tarefas não entram aqui: quem as busca é a própria SecaoTarefas, que
-  // além de listar também marca e desmarca.
-  const [banco, dados, projetos, areas, advisor, tutoras] = await Promise.all([
+  // Quem lista as tarefas é a própria SecaoTarefas, que além de mostrar também
+  // marca e desmarca. Mesmo assim elas são lidas aqui: o medidor do topo conta
+  // quantas são e quantas estão feitas, e sem essa contagem ele mostrava 0 de 0
+  // para todas as mentoradas, com a lista cheia logo abaixo. A leitura é a
+  // mesma, guardada, então não custa uma segunda ida ao controle.
+  const [banco, dados, projetos, areas, advisor, tutoras, tarefas] = await Promise.all([
     bancoDeHoras(mentorada).catch(() => null),
     sessoesPorCiclo(mentorada).catch(() => null),
     projetosDaMentorada(mentorada.id).catch(() => []),
     mapaDoNegocio(mentorada.id).catch(() => []),
     advisorDoHub().catch(() => null),
     nomesDasTutoras().catch(() => new Map<string, string>()),
+    tarefasDaMentorada(mentorada.id).catch(() => null),
   ]);
 
   // As tutorias do ciclo: as com a Fernanda têm banco próprio e não entram.
@@ -689,7 +693,9 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
         tutorias: { feitas: tutoriasFeitas, total: tutoriasDoCiclo.length },
         horas: medidorDaFernanda(banco),
         encontros,
-        tarefas: [],
+        // Só o medidor usa esta lista; a de verdade, que marca e desmarca, vai
+        // em `tarefas` logo abaixo. Por isso a origem não é preenchida aqui.
+        tarefas: (tarefas ?? []).map((t) => ({ id: t.id, tarefa: t.tarefa, origem: '', feita: t.feita })),
         areas,
         projetos: emAndamento,
       }}
