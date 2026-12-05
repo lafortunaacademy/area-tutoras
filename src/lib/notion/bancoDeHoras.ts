@@ -16,7 +16,7 @@ import { nomeCompletoDaArea } from '@/lib/coresDasAreas';
  * A call SOS é a exceção combinada: acontece, é contada, e não tira hora do
  * banco.
  */
-const TOTAL_PADRAO = 12;
+const TOTAL_PADRAO = 15;
 
 /** Quanto dura cada tipo de encontro, quando o controle não diz. */
 const DURACAO: Record<string, number> = {
@@ -170,7 +170,10 @@ export async function bancoDeHoras(mentorada: Mentorada): Promise<BancoDeHoras> 
   };
 }
 
-/** O total é por mentorada: hoje 12h, pode virar 15h sem mexer no código. */
+/**
+ * O total é por mentorada: o campo "Banco de horas" da página dela no
+ * controle manda, e quem não tem o campo preenchido fica no padrão de 15h.
+ */
 async function totalDaMentorada(mentoradaId: string): Promise<number> {
   const pagina = await getPage(normalizarId(mentoradaId)).catch(() => null);
   return (pagina && numero(pagina, MENTORADA.bancoDeHoras)) || TOTAL_PADRAO;
