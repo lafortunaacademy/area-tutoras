@@ -7,12 +7,14 @@ import {
   AREA_DE_MEMBROS,
   GESTAO_ANO,
   GESTAO_CALLOUTS,
+  GESTAO_CALLOUTS_ALIAS,
   GESTAO_MARCOS,
   GESTAO_MESES,
   GESTAO_TRIMESTRES,
   type SecaoGestao,
 } from './config';
 import { data, numero, texto, titulo } from './props';
+import { marcosDaMentorada } from './marcos';
 
 /**
  * Gestão de resultados de uma mentorada, do modelo novo da área de membros.
@@ -87,7 +89,7 @@ export const gestaoDeResultados = cache(
     let bases = await basesDaMentorada(mentoradaId);
     if (!bases) return null;
 
-    let paginas: Record<SecaoGestao, NotionPage[]>;
+    let paginas: Record<SecaoGestao, NotionPage[] | null>;
     try {
       paginas = await lerBases(bases);
     } catch (erro) {
@@ -103,20 +105,24 @@ export const gestaoDeResultados = cache(
     }
 
     return {
-      anos: paginas.ano.map(paraAno).sort((a, b) => a.ano.localeCompare(b.ano)),
-      meses: paginas.meses
+      anos: (paginas.ano ?? []).map(paraAno).sort((a, b) => a.ano.localeCompare(b.ano)),
+      meses: (paginas.meses ?? [])
         .map(paraMes)
         .sort((a, b) => a.ano.localeCompare(b.ano) || a.ordem - b.ordem),
-      trimestres: paginas.trimestres
+      trimestres: (paginas.trimestres ?? [])
         .map(paraTrimestre)
         .sort((a, b) => a.ano.localeCompare(b.ano) || a.numero - b.numero),
+      // Sem a base na própria página, os marcos vêm da base única, que é onde
+      // eles moram desde nov/2026.
       marcos: paginas.marcos
-        .map((p) => ({
-          id: p.id,
-          titulo: texto(p, GESTAO_MARCOS.titulo) || titulo(p),
-          data: data(p, GESTAO_MARCOS.data),
-        }))
-        .sort((a, b) => (a.data ?? '').localeCompare(b.data ?? '')),
+        ? paginas.marcos
+            .map((p) => ({
+              id: p.id,
+              titulo: texto(p, GESTAO_MARCOS.titulo) || titulo(p),
+              data: data(p, GESTAO_MARCOS.data),
+            }))
+            .sort((a, b) => (a.data ?? '').localeCompare(b.data ?? ''))
+        : await marcosDaMentorada(mentoradaId).catch(() => []),
     };
   },
 );
@@ -146,12 +152,24 @@ export async function atualizarValorDoMes(
   return true;
 }
 
-async function lerBases(bases: Bases): Promise<Record<SecaoGestao, NotionPage[]>> {
+async function lerBases(bases: Bases): Promise<Record<SecaoGestao, NotionPage[] | null>> {
   const lidas = await Promise.all(
-    SECOES.map(async (s) => [s, await queryDatabase(bases[s], { limite: 500 })] as const),
+    SECOES.map(async (s) => {
+      // A linha do tempo tem plano B, a base única de Marcos & Conquistas,
+      // então um tropeço nela não pode derrubar a página inteira. No modelo
+      // como ele vem do controle, esse quadro é uma visualização vinculada, e
+      // a API não resolve a base por trás de uma: a leitura falha sempre.
+      //
+      // As outras três não têm plano B. Se uma delas falhar, o erro sobe e a
+      // tela avisa, que é melhor do que mostrar números pela metade.
+      if (s === 'marcos') return [s, await ler(bases[s]).catch(() => null)] as const;
+      return [s, await ler(bases[s])] as const;
+    }),
   );
-  return Object.fromEntries(lidas) as Record<SecaoGestao, NotionPage[]>;
+  return Object.fromEntries(lidas) as Record<SecaoGestao, NotionPage[] | null>;
 }
+
+const ler = (id: string) => (id ? queryDatabase(id, { limite: 500 }) : Promise.resolve(null));
 
 // --- IDs das bases -----------------------------------------------------------
 
@@ -202,8 +220,20 @@ export async function paginaDaAreaDeMembros(mentoradaId: string): Promise<string
   }
 
   // Modelo de 2027: a área é a própria página da mentorada.
-  const progresso = await acharFilho(mentoradaId, (b) => ehCallout(b, AREA_DE_MEMBROS.calloutProgresso), 0);
-  return progresso ? mentoradaId : null;
+  //
+  // O sinal pode estar dentro de uma fileira de colunas, que é como o modelo
+  // põe "Sessões e tutorias da cliente" e "Mapa da cliente" lado a lado no
+  // topo. Procurar só entre os filhos diretos da página fazia a gestão de
+  // resultados sumir inteira em quem usa o modelo como ele veio.
+  //
+  // "Mapa da cliente" fica de fora de propósito: ele também aparece em página
+  // do modelo antigo e não serve para distinguir um do outro.
+  const sinal = await acharFilho(
+    mentoradaId,
+    (b) => ehCallout(b, AREA_DE_MEMBROS.calloutProgresso) || ehCallout(b, AREA_DE_MEMBROS.calloutSessoes),
+    2,
+  );
+  return sinal ? mentoradaId : null;
 }
 
 async function descobrirBases(mentoradaId: string): Promise<Bases | null> {
@@ -229,20 +259,23 @@ async function descobrirBases(mentoradaId: string): Promise<Bases | null> {
 }
 
 /**
- * As quatro bases da gestão, procurando um callout por seção entre os blocos
- * dados. `null` quando falta alguma: melhor não mostrar nada do que mostrar a
- * página pela metade.
+ * As bases da gestão, procurando um callout por seção entre os blocos dados.
+ *
+ * `null` quando falta uma das três financeiras: sem elas não há o que mostrar,
+ * e meia página é pior do que página nenhuma. A linha do tempo é a exceção,
+ * porque tem plano B na base única: faltando ela, o resto continua de pé.
  */
 async function basesNosCallouts(blocos: NotionBlock[]): Promise<Bases | null> {
   const pares = await Promise.all(
     SECOES.map(async (s) => {
-      const callout = blocos.find((b) => ehCallout(b, GESTAO_CALLOUTS[s]));
+      const nomes = [GESTAO_CALLOUTS[s], ...(GESTAO_CALLOUTS_ALIAS[s] ?? [])];
+      const callout = blocos.find((b) => nomes.some((n) => ehCallout(b, n)));
       const base = callout ? await acharFilho(callout.id, (b) => b.type === 'child_database') : null;
-      return [s, base?.id ?? null] as const;
+      return [s, base?.id ?? ''] as const;
     }),
   );
 
-  if (pares.some(([, id]) => !id)) return null;
+  if (pares.some(([s, id]) => !id && s !== 'marcos')) return null;
   return Object.fromEntries(pares) as Bases;
 }
 

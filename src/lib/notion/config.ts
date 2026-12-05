@@ -551,6 +551,18 @@ export const GESTAO_CALLOUTS: Record<SecaoGestao, string> = {
   trimestres: 'Visão financeira trimestral',
 };
 
+/**
+ * Outros nomes que o mesmo callout pode ter no controle.
+ *
+ * O modelo de 2027 batizou a linha do tempo de "Marcos & Conquistas", que é
+ * como ela aparece na tela. Como o app só mostra a gestão quando acha as
+ * quatro seções, um nome fora da lista derrubava a página inteira, e não só
+ * aquele quadro.
+ */
+export const GESTAO_CALLOUTS_ALIAS: Partial<Record<SecaoGestao, string[]>> = {
+  marcos: ['Marcos & Conquistas'],
+};
+
 export const GESTAO_MESES = {
   mes: 'Mês',
   categoria: 'Categoria',
