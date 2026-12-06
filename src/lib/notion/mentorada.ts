@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { queryDatabase, getDatabase, getPage, NotionError, type NotionPage } from './client';
 import { resolverDatabaseId } from './resolver';
 import {
@@ -13,6 +14,7 @@ import {
 import { arquivoUrl, data, formatarData, relationIds, texto, titulo } from './props';
 import { normalizarId, type Mentorada } from './carteira';
 import { nomesDasTutoras } from './tutora';
+import { guardado, MINUTO } from './cache';
 
 /**
  * Conteúdo de uma mentorada, sempre buscado ao vivo.
@@ -163,14 +165,26 @@ function camposDoMapa(page: NotionPage): CampoMapa[] {
  * conectada à integração): a tela precisa dizer que não consegue separar, em
  * vez de afirmar que não há objetivos.
  */
-export async function planejamento(
+/**
+ * O desenho da base (quais colunas ela tem), guardado por alguns minutos.
+ *
+ * Ninguém renomeia coluna de hora em hora, e perguntar isso ao controle em
+ * toda visita custava uma ida inteira antes de a primeira linha ser lida.
+ */
+const esquemaDaBase = (dbId: string) =>
+  guardado(`esquema:${dbId}`, () => getDatabase(dbId), 10 * MINUTO)();
+
+/**
+ * Guardada pela duração de uma tela só (`cache` do React).
+ */
+export const planejamento = cache(async (
   mentorada: Mentorada,
-): Promise<ItemPlanejamento[] | null> {
+): Promise<ItemPlanejamento[] | null> => {
   if (mentorada.areaDaClienteIds.length === 0) return null;
 
   const dbId = await resolverDatabaseId('planejamento');
 
-  const schema = await getDatabase(dbId);
+  const schema = await esquemaDaBase(dbId);
   if (!Object.values(schema.properties).some((p) => p.name === PLANEJAMENTO.areaDaMentorada)) {
     return null;
   }
@@ -199,7 +213,7 @@ export async function planejamento(
     ano: texto(p, PLANEJAMENTO.ano),
     }))
     .sort((a, b) => pesoDoStatus(a.status) - pesoDoStatus(b.status));
-}
+});
 
 export async function briefings(
   mentorada: Mentorada,

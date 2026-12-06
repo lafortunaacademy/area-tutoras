@@ -48,6 +48,7 @@ async function call<T>(
 
   // 429 e 5xx são transitórios; tenta de novo com backoff antes de desistir.
   let ultimoErro: NotionError | undefined;
+  const comecou = process.env.NOTION_TEMPO ? Date.now() : 0;
   for (let tentativa = 0; tentativa < 3; tentativa++) {
     const res = await fetch(`${BASE}${path}`, {
       method,
@@ -60,7 +61,13 @@ async function call<T>(
       cache: 'no-store',
     });
 
-    if (res.ok) return (await res.json()) as T;
+    if (res.ok) {
+      const resposta = (await res.json()) as T;
+      // Diagnóstico de lentidão: `NOTION_TEMPO=1 npm run dev` imprime quanto
+      // custou cada ida ao controle. Sem a variável, não custa nada.
+      if (comecou) console.log(`[tempo] ${Date.now() - comecou}ms ${method} ${path}`);
+      return resposta;
+    }
 
     const texto = await res.text();
     let code = 'unknown';
@@ -150,8 +157,24 @@ export async function queryDatabase(
   return paginas;
 }
 
-/** Consulta pelo caminho antigo; se a base já migrou, repete pelo novo. */
+/**
+ * Consulta pelo caminho antigo; se a base já migrou, repete pelo novo.
+ *
+ * Base já sabida migrada vai direto pelo caminho novo. Antes toda consulta a
+ * ela gastava uma ida só para tomar 404, inclusive a cada página de resultado:
+ * numa base de várias centenas de linhas isso era meio segundo jogado fora
+ * várias vezes, em toda tela.
+ */
 async function consultar(databaseId: string, body: Record<string, unknown>) {
+  const sabida = fontes.get(databaseId);
+  if (sabida) {
+    return call<Lista<NotionPage>>(`/data_sources/${sabida}/query`, {
+      method: 'POST',
+      body,
+      versao: NOTION_VERSION_FONTES,
+    });
+  }
+
   try {
     return await call<Lista<NotionPage>>(`/databases/${databaseId}/query`, {
       method: 'POST',

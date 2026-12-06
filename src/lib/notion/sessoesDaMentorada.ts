@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import {
   appendChildren,
   deleteBlock,
@@ -133,7 +134,15 @@ export function anosDosCiclos(
  * teve sessões (o mais recente primeiro). Sessão sem ciclo conta no ciclo
  * atual, como no progresso da mentoria.
  */
-export async function sessoesPorCiclo(mentorada: Mentorada): Promise<{ ciclos: string[]; sessoes: SessaoDaLista[] }> {
+/**
+ * Guardada pela duração de uma tela só (`cache` do React).
+ *
+ * A mesma leitura era pedida várias vezes ao montar uma página — cada bloco
+ * pedia a sua —, e cada ida ao controle custa de meio a um segundo. Agora a
+ * primeira vale para todas as outras daquela tela. Nada fica guardado entre
+ * cliques: o conteúdo continua sendo lido do controle a cada visita.
+ */
+export const sessoesPorCiclo = cache(async (mentorada: Mentorada): Promise<{ ciclos: string[]; sessoes: SessaoDaLista[] }> => {
   const dbId = await resolverDatabaseId('tutorias');
   const [linhas, nomes] = await Promise.all([
     queryDatabase(dbId, {
@@ -149,7 +158,7 @@ export async function sessoesPorCiclo(mentorada: Mentorada): Promise<{ ciclos: s
   const sessoes = ordenar(linhas.map((p) => paraSessao(p, nomes, cores)));
   const ciclos = ordenarCiclos([...new Set(sessoes.map((s) => s.ciclo).filter(Boolean))]);
   return { ciclos, sessoes };
-}
+});
 
 /**
  * As sessões de um ciclo (por padrão o atual) separadas por

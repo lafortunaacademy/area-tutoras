@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { createPage, getPage, NotionError, queryDatabase, updatePage, type NotionPage } from './client';
 import { normalizarId } from './carteira';
@@ -52,7 +53,15 @@ async function daBaseCentral(mentoradaId: string): Promise<TarefaDaMentoria[]> {
   return ordenar(linhas.map(paraTarefa));
 }
 
-export async function tarefasDaMentorada(mentoradaId: string): Promise<TarefaDaMentoria[] | null> {
+/**
+ * Guardada pela duração de uma tela só (`cache` do React).
+ *
+ * A mesma leitura era pedida várias vezes ao montar uma página — cada bloco
+ * pedia a sua —, e cada ida ao controle custa de meio a um segundo. Agora a
+ * primeira vale para todas as outras daquela tela. Nada fica guardado entre
+ * cliques: o conteúdo continua sendo lido do controle a cada visita.
+ */
+export const tarefasDaMentorada = cache(async (mentoradaId: string): Promise<TarefaDaMentoria[] | null> => {
   const central = await daBaseCentral(mentoradaId).catch(() => null);
   if (central && central.length > 0) return central;
 
@@ -70,7 +79,7 @@ export async function tarefasDaMentorada(mentoradaId: string): Promise<TarefaDaM
   // Sem base antiga e sem linhas na central: a mentorada simplesmente não tem
   // tarefa, que é diferente de não ter conseguido ler.
   return antigas ?? central;
-}
+});
 
 /**
  * Onde escrever a tarefa nova: na central, se a mentorada já está lá, na base

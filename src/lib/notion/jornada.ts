@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { queryDatabase, type NotionPage } from './client';
 import { resolverDatabaseId } from './resolver';
 import { SEM_TUTORA, TUTORIA, TUTORIA_A_REALIZAR, TUTORIA_REALIZADA } from './config';
@@ -38,11 +39,15 @@ export type ProgressoDaMentoria = {
 };
 
 
-export async function progressoDaMentoria(
+/**
+ * Guardada pela duração de uma tela só (`cache` do React): o mesmo ciclo é
+ * pedido por mais de um bloco da página e uma leitura basta para todos.
+ */
+export const progressoDaMentoria = cache(async (
   mentorada: Mentorada,
   /** Ciclo mostrado ("Ciclo 3"); sem ele, o mais recente. */
   cicloPedido?: string,
-): Promise<ProgressoDaMentoria> {
+): Promise<ProgressoDaMentoria> => {
   const ciclo = cicloPedido ?? (await cicloMaisRecente());
   const vazio: ProgressoDaMentoria = {
     ciclo,
@@ -98,7 +103,7 @@ export async function progressoDaMentoria(
     porTipo: { aRealizar: contarPorTipo(futuras) },
     proxima: proxima ? { sessao: proxima.sessao, data: diaMesAno(proxima.data) } : null,
   };
-}
+})
 
 /**
  * Agrupa pela relation `Tutoras` (a base de tutoras), não pelo campo de pessoa

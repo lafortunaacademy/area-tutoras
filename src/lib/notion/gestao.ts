@@ -282,6 +282,11 @@ async function basesNosCallouts(blocos: NotionBlock[]): Promise<Bases | null> {
 /**
  * Primeiro bloco que satisfaz `aceita`, descendo por callouts, colunas e
  * toggles — nunca para dentro de outra página ou base.
+ *
+ * Cada nível é aberto de uma vez só, e a varredura depois respeita a ordem da
+ * página: o achado é o mesmo de antes. Um bloco por vez, com um nível de
+ * colunas e callouts pelo caminho, eram dezenas de idas enfileiradas ao
+ * controle — e a tela ficava parada esperando.
  */
 export async function acharFilho(
   raizId: string,
@@ -290,9 +295,10 @@ export async function acharFilho(
 ): Promise<NotionBlock | null> {
   let nivel = [raizId];
   for (let p = 0; p <= profundidade && nivel.length > 0; p++) {
+    const filhos = await Promise.all(nivel.map((id) => getBlockChildren(id)));
     const proximo: string[] = [];
-    for (const id of nivel) {
-      for (const b of await getBlockChildren(id)) {
+    for (const lista of filhos) {
+      for (const b of lista) {
         if (aceita(b)) return b;
         if (b.has_children && b.type !== 'child_page' && b.type !== 'child_database') proximo.push(b.id);
       }

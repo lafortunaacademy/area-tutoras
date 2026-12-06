@@ -129,42 +129,58 @@ async function tituloDaCaixa(caixa: NotionBlock): Promise<NotionBlock | null> {
   return filhos.find((f) => f.type.startsWith('heading_')) ?? null;
 }
 
-/** A caixa do mapa: o bloco logo abaixo de "Planejamento estratégico". */
+/**
+ * A caixa do mapa: o bloco logo abaixo de "Planejamento estratégico".
+ *
+ * As caixas do topo são abertas todas de uma vez. Uma a uma, cada abertura
+ * esperava a anterior terminar, e eram vários segundos só para descobrir em
+ * qual delas o mapa estava.
+ */
 async function caixaDoMapa(mentoradaId: string): Promise<NotionBlock | null> {
   const topo = await getBlockChildren(normalizarId(mentoradaId));
+  const candidatas = topo.filter((b) => b.type === 'callout' && b.has_children);
 
-  for (let i = 0; i < topo.length; i++) {
-    const b = topo[i];
-    if (b.type !== 'callout' || !b.has_children) continue;
-    const filhos = await getBlockChildren(b.id);
-    if (filhos.some((f) => f.type.startsWith('heading_') && semAcento(texto(f)) === 'mapa da cliente')) {
-      return b;
-    }
+  const abertas = await Promise.all(
+    candidatas.map((b) => getBlockChildren(b.id).catch(() => [] as NotionBlock[])),
+  );
+
+  for (let i = 0; i < candidatas.length; i++) {
+    const temOMapa = abertas[i].some(
+      (f) => f.type.startsWith('heading_') && semAcento(texto(f)) === 'mapa da cliente',
+    );
+    if (temOMapa) return candidatas[i];
   }
 
   return null;
 }
 
+/**
+ * As sete áreas do mapa, lidas da página da mentorada.
+ *
+ * As fileiras são lidas todas ao mesmo tempo, e a ordem da tela é a ordem do
+ * controle porque cada fileira devolve o que é dela. Antes era uma fileira por
+ * vez, cada uma esperando a anterior: com três ou quatro níveis de bloco até
+ * chegar ao texto, a tela levava segundos para abrir.
+ */
 export const mapaDoNegocio = cache(async (mentoradaId: string): Promise<AreaDoMapa[]> => {
   const caixa = await caixaDoMapa(mentoradaId);
   if (!caixa) return [];
 
   const dentro = await getBlockChildren(caixa.id);
-  const areas: AreaDoMapa[] = [];
 
-  for (const b of dentro) {
-    // Uma caixa solta é uma área de linha inteira (a Líder).
-    if (b.type === 'callout') {
-      const titulo = await tituloDaCaixa(b);
-      if (titulo) {
+  const porFileira = await Promise.all(
+    dentro.map(async (b): Promise<AreaDoMapa[]> => {
+      // Uma caixa solta é uma área de linha inteira (a Líder).
+      if (b.type === 'callout') {
+        const titulo = await tituloDaCaixa(b);
+        if (!titulo) return [];
         const area = await areaDoToggle(titulo, 'cheia');
-        if (area) areas.push(area);
+        return area ? [area] : [];
       }
-      continue;
-    }
 
-    // Uma fileira de colunas são três áreas lado a lado.
-    if (b.type === 'column_list') {
+      // Uma fileira de colunas são três áreas lado a lado.
+      if (b.type !== 'column_list') return [];
+
       const colunas = await getBlockChildren(b.id);
       const daFileira = await Promise.all(
         colunas.map(async (coluna) => {
@@ -179,11 +195,11 @@ export const mapaDoNegocio = cache(async (mentoradaId: string): Promise<AreaDoMa
           return titulo ? areaDoToggle(titulo, 'terco') : null;
         }),
       );
-      areas.push(...daFileira.filter((a): a is AreaDoMapa => a !== null));
-    }
-  }
+      return daFileira.filter((a): a is AreaDoMapa => a !== null);
+    }),
+  );
 
-  return areas;
+  return porFileira.flat();
 });
 
 /** Os nomes dos projetos de cada área, pelo id dela. */
