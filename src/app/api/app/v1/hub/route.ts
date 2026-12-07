@@ -12,7 +12,6 @@ export const GET = (request: NextRequest) =>
         id: t.id,
         nome: t.nome,
         especialidades: t.especialidades,
-        legendaEntregaveis: t.legendaEntregaveis,
         topicos: t.topicos,
         temFoto: Boolean(t.foto || t.fotoDeReserva),
       })),
