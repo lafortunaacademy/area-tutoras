@@ -185,6 +185,12 @@ export async function getVisitante(): Promise<Visitante | null> {
         .from('mentoradas_acesso')
         .select('nome, notion_page_id')
         .eq('notion_page_id', preview)
+        // Uma cliente pode ter vários e-mails de acesso (sócios, por exemplo),
+        // e aí são várias linhas apontando para a mesma página. Sem o limite,
+        // a busca falha por achar mais de uma e o "ver como" não abre. A
+        // primeira basta: todas trazem o mesmo nome e a mesma página.
+        .order('created_at')
+        .limit(1)
         .maybeSingle<{ nome: string; notion_page_id: string }>();
 
       if (alvo) return { nome: alvo.nome, admin: false, mentoradaId: alvo.notion_page_id, verComo: true };

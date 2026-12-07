@@ -15,7 +15,7 @@ import { gestaoDeResultados, type GestaoDeResultados } from '@/lib/notion/gestao
 import { tarefasDaMentorada } from '@/lib/notion/tarefas';
 import { projetosDaMentorada } from '@/lib/notion/projetos';
 import { marcosDaMentorada } from '@/lib/notion/marcos';
-import { bancoDeHoras } from '@/lib/notion/bancoDeHoras';
+import { bancoDeHoras, type BancoDeHoras as Banco } from '@/lib/notion/bancoDeHoras';
 import { Projetos } from '@/components/area-mentorada/Projetos';
 import { TelaInicial } from '@/components/area-mentorada/inicio/TelaInicial';
 import { mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
@@ -26,7 +26,8 @@ import { normalizarId } from '@/lib/notion/carteira';
 import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import { SessoesEmAbas } from '@/components/area-mentorada/SessoesEmAbas';
 import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
-import { sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
+import { anosDosCiclos, sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
+import { noAno } from '@/lib/ano';
 import { ADVISOR, ordenarCiclos, SEM_TUTORA, TUTORIA_REALIZADA } from '@/lib/notion/config';
 import { advisorDoHub } from '@/lib/notion/hub';
 import { Resultados, type DadosDeResultados } from '@/components/area-mentorada/Resultados';
@@ -61,8 +62,44 @@ export function Carregando({ icone, titulo, altura }: { icone: typeof CircleDot;
 /** Quantas sessões as fatias somam. */
 const somar = (fatias: { total: number }[]) => fatias.reduce((n, f) => n + f.total, 0);
 
+/**
+ * O medidor dos encontros com a Fernanda, na tela inicial.
+ *
+ * Ele conta duas coisas diferentes conforme o ciclo: horas de 2027 em diante,
+ * encontros nos ciclos anteriores. Escrever "horas" num ciclo de quantidade
+ * seria inventar um combinado que a mentorada nunca teve.
+ */
+function medidorDaFernanda(banco: Banco | null) {
+  if (!banco) {
+    return { rotulo: 'Com a Fernanda', dentro: '—', usado: 0, legenda: ['—', '—'] as [string, string] };
+  }
+
+  if (banco.modo === 'quantidade') {
+    const total = banco.cotas.reduce((n, c) => n + c.total, 0);
+    const feitos = banco.cotas.reduce((n, c) => n + c.realizados, 0);
+    return {
+      rotulo: 'Encontros com a Fernanda',
+      dentro: `${feitos}/${total}`,
+      usado: total > 0 ? (feitos / total) * 100 : 0,
+      legenda: [`${feitos} realizados`, `${Math.max(total - feitos, 0)} a realizar`] as [string, string],
+    };
+  }
+
+  const gastas = banco.usadas + banco.agendadas;
+  return {
+    rotulo: 'Horas com a Fernanda',
+    dentro: `${semH(emHoras(gastas))}/${semH(emHoras(banco.total))}`,
+    // A fatia cheia é o que já saiu do banco: usado mais reservado.
+    usado: banco.total > 0 ? (gastas / banco.total) * 100 : 0,
+    legenda: [`${emHoras(gastas)} ocupadas`, `${emHoras(banco.livres)} livres`] as [string, string],
+  };
+}
+
+/** "9h" vira "9" dentro do anel, onde o "h" só rouba espaço. */
+const semH = (t: string) => t.replace(/h$/, '');
+
 export async function SecaoProgresso({ mentorada, cicloPedido }: { mentorada: Mentorada; cicloPedido?: string }) {
-  const { todos, dela } = await ciclos(mentorada);
+  const { todos, dela, rotulo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela, cicloPedido);
   const [progresso, dados] = await Promise.all([
     progressoDaMentoria(mentorada, ciclo).catch(() => null),
@@ -81,9 +118,10 @@ export async function SecaoProgresso({ mentorada, cicloPedido }: { mentorada: Me
         <SeletorDeAno
           anos={todos}
           selecionado={ciclo}
-          caminho={`/mentoradas/${mentorada.id}`}
+          caminho={`/mentoradas/${mentorada.id}/processo`}
           parametro="ciclo"
           ancora="progresso"
+          rotulo={rotulo}
           mesmoComUm
         />
       }
@@ -137,7 +175,7 @@ export async function SecaoSessoes({
   detalhar: boolean;
 }) {
   const dados = await sessoesPorCiclo(mentorada).catch((e) => e as Error);
-  const { todos, dela } = await ciclos(mentorada);
+  const { todos, dela, rotulo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela, cicloPedido);
   const sessoes = dados instanceof Error ? dados : dados.sessoes.filter((s) => s.ciclo === ciclo);
 
@@ -146,7 +184,7 @@ export async function SecaoSessoes({
       icone={Video}
       titulo="Sessões e tutorias"
       descricao="As sessões do ciclo, separadas entre quem conduz."
-      acao={<span className="text-xs whitespace-nowrap text-texto-suave">{ciclo}</span>}
+      acao={<span className="text-xs whitespace-nowrap text-texto-suave">{rotulo(ciclo)}</span>}
     >
       {sessoes instanceof Error ? (
         <AvisoNotion erro={sessoes} detalhar={detalhar} />
@@ -195,13 +233,27 @@ export function realizadasPorMes(
  * dela. Ciclo que ninguém marcou ainda não aparece — o botão abriria uma tela
  * vazia.
  */
-export async function ciclos(mentorada: Mentorada): Promise<{ todos: string[]; dela: string[] }> {
-  const dela = ordenarCiclos(
-    await sessoesPorCiclo(mentorada)
-      .then((d) => d.ciclos)
-      .catch(() => [] as string[]),
-  );
-  return { todos: dela, dela };
+export async function ciclos(mentorada: Mentorada): Promise<{
+  todos: string[];
+  dela: string[];
+  rotulo: (ciclo: string) => string;
+  /** O ano do ciclo, quando dá para saber: é por ele que o resto da área filtra. */
+  ano: (ciclo: string) => number | null;
+}> {
+  const dados = await sessoesPorCiclo(mentorada).catch(() => null);
+  const dela = ordenarCiclos(dados?.ciclos ?? []);
+
+  // O botão mostra o ano, não o número do ciclo: é assim que ela se lembra do
+  // que viveu. Ciclo sem data nenhuma para se apoiar continua pelo nome, que é
+  // menos útil mas nunca é mentira.
+  const anos = anosDosCiclos(dados?.sessoes ?? [], dela);
+
+  return {
+    todos: dela,
+    dela,
+    rotulo: (ciclo) => String(anos.get(ciclo) ?? ciclo),
+    ano: (ciclo) => anos.get(ciclo) ?? null,
+  };
 }
 
 /**
@@ -214,7 +266,16 @@ export function cicloEscolhido(todos: string[], dela: string[], pedido?: string)
   return dela[0] ?? todos[0] ?? '';
 }
 
-export async function SecaoPlanejamento({ mentorada, detalhar }: { mentorada: Mentorada; detalhar: boolean }) {
+export async function SecaoPlanejamento({
+  mentorada,
+  detalhar,
+  ano,
+}: {
+  mentorada: Mentorada;
+  detalhar: boolean;
+  /** O ano aberto na área: quando vem, é ele que manda, e não os botões da tabela. */
+  ano?: number | null;
+}) {
   // O cenário atual saiu daqui: desde o modelo de 2027 ele é escrito área por
   // área, dentro do Mapa da cliente, e repetir um cartão de cenário solto
   // criava duas versões da mesma leitura.
@@ -234,7 +295,7 @@ export async function SecaoPlanejamento({ mentorada, detalhar }: { mentorada: Me
             Os objetivos ainda não estão ligados à área desta mentorada.
           </p>
         ) : (
-          <ObjetivosPorAno objetivos={plano} />
+          <ObjetivosPorAno objetivos={plano} fixo={ano} />
         )}
       </div>
     </Bloco>
@@ -310,14 +371,41 @@ export function nomesDaLista(nomes: Map<string, string>, id: string): string {
   return (nomes.get(id) ?? nomes.get(normalizarId(id)) ?? '').trim();
 }
 
-export async function SecaoBancoDeHoras({ mentorada }: { mentorada: Mentorada }) {
-  const banco = await bancoDeHoras(mentorada).catch(() => null);
+export async function SecaoBancoDeHoras({
+  mentorada,
+  cicloPedido,
+}: {
+  mentorada: Mentorada;
+  cicloPedido?: string;
+}) {
+  const { todos, dela, rotulo } = await ciclos(mentorada);
+  const ciclo = cicloEscolhido(todos, dela, cicloPedido);
+  const banco = await bancoDeHoras(mentorada, ciclo).catch(() => null);
+
+  // O título segue a régua do ciclo: num ciclo antigo não havia banco de horas
+  // nenhum, e chamar aquilo de banco seria descrever errado o que está na tela.
+  const porHoras = banco?.modo !== 'quantidade';
 
   return (
     <Bloco
       icone={Clock}
-      titulo="Banco de horas com a Fernanda"
-      descricao="Os encontros do ano com ela: o que já foi usado, o que está reservado e o que sobra."
+      titulo={porHoras ? 'Banco de horas com a Fernanda' : 'Encontros com a Fernanda'}
+      descricao={
+        porHoras
+          ? 'Os encontros do ano com ela: o que já foi usado, o que está reservado e o que sobra.'
+          : 'Os encontros do ano com ela: quantos já aconteceram e quantos ainda cabem.'
+      }
+      acao={
+        <SeletorDeAno
+          anos={todos}
+          selecionado={ciclo}
+          caminho={`/mentoradas/${mentorada.id}/processo`}
+          parametro="ciclo"
+          ancora="horas"
+          rotulo={rotulo}
+          mesmoComUm
+        />
+      }
     >
       {banco ? (
         <BancoDeHoras banco={banco} />
@@ -332,17 +420,28 @@ export async function SecaoTarefas({
   mentoradaId,
   semMoldura = false,
   soPendentes = false,
+  ano,
 }: {
   mentoradaId: string;
   /** Na tela inicial as tarefas já vêm dentro de um cartão, sem outro em volta. */
   semMoldura?: boolean;
   /** Na tela inicial só interessa o que falta fazer; o histórico fica na página. */
   soPendentes?: boolean;
+  /** O ano aberto na área. Tarefa sem prazo aparece em qualquer ano. */
+  ano?: number | null;
 }) {
-  const [tarefas, projetos] = await Promise.all([
+  const [todasAsTarefas, todosOsProjetos] = await Promise.all([
     tarefasDaMentorada(mentoradaId).catch(() => null),
     projetosDaMentorada(mentoradaId).catch(() => []),
   ]);
+
+  // O ano escolhido manda aqui também: a tarefa entra pelo prazo e o projeto
+  // pelo período. Sem prazo ou sem período, continua aparecendo — o que falta
+  // preencher no controle não pode sumir da tela da mentorada.
+  const tarefas = ano && todasAsTarefas
+    ? todasAsTarefas.filter((t) => noAno(ano, t.prazo, t.prazo))
+    : todasAsTarefas;
+  const projetos = ano ? todosOsProjetos.filter((p) => noAno(ano, p.inicio, p.fim)) : todosOsProjetos;
 
   const moldura = (dentro: React.ReactNode) =>
     semMoldura ? dentro : (
@@ -564,19 +663,30 @@ export function DashboardVazio({ ano }: { ano: string }) {
  * consultas. Dividir em blocos independentes faria a mesma leitura do
  * controle quatro vezes para desenhar uma tela que a pessoa lê de uma vez.
  */
-export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
-  const { todos, dela } = await ciclos(mentorada);
-  const ciclo = cicloEscolhido(todos, dela);
+export async function SecaoInicio({
+  mentorada,
+  cicloPedido,
+}: {
+  mentorada: Mentorada;
+  cicloPedido?: string;
+}) {
+  const { todos, dela, rotulo, ano: anoDoCiclo } = await ciclos(mentorada);
+  const ciclo = cicloEscolhido(todos, dela, cicloPedido);
+  const ano = anoDoCiclo(ciclo);
 
-  // As tarefas não entram aqui: quem as busca é a própria SecaoTarefas, que
-  // além de listar também marca e desmarca.
-  const [banco, dados, projetos, areas, advisor, tutoras] = await Promise.all([
-    bancoDeHoras(mentorada).catch(() => null),
+  // Quem lista as tarefas é a própria SecaoTarefas, que além de mostrar também
+  // marca e desmarca. Mesmo assim elas são lidas aqui: o medidor do topo conta
+  // quantas são e quantas estão feitas, e sem essa contagem ele mostrava 0 de 0
+  // para todas as mentoradas, com a lista cheia logo abaixo. A leitura é a
+  // mesma, guardada, então não custa uma segunda ida ao controle.
+  const [banco, dados, projetos, areas, advisor, tutoras, tarefas] = await Promise.all([
+    bancoDeHoras(mentorada, ciclo).catch(() => null),
     sessoesPorCiclo(mentorada).catch(() => null),
     projetosDaMentorada(mentorada.id).catch(() => []),
     mapaDoNegocio(mentorada.id).catch(() => []),
     advisorDoHub().catch(() => null),
     nomesDasTutoras().catch(() => new Map<string, string>()),
+    tarefasDaMentorada(mentorada.id).catch(() => null),
   ]);
 
   // As tutorias do ciclo: as com a Fernanda têm banco próprio e não entram.
@@ -605,14 +715,16 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
 
   // Os mesmos cartões da página de projetos: na tela inicial ela reconhece o
   // projeto pela área e por quem está nele, não só pelo nome.
-  const emAndamento = projetos.map((p) => ({
+  const doCiclo = (dados?.sessoes ?? []).filter((s) => s.ciclo === ciclo);
+
+  const emAndamento = (ano ? projetos.filter((p) => noAno(ano, p.inicio, p.fim)) : projetos).map((p) => ({
     id: p.id,
     nome: p.nome,
     area: p.area,
     status: p.status,
     corStatus: p.corStatus,
     tutoras: tutorasDoProjeto(tutoras, p.tutoraIds),
-    realizadas: (dados?.sessoes ?? []).filter(
+    realizadas: doCiclo.filter(
       (s) => normalizarId(s.projetoId ?? '') === normalizarId(p.id) && s.status === TUTORIA_REALIZADA,
     ).length,
     planejadas: p.planejadas,
@@ -625,19 +737,28 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
         nome: mentorada.nome.split(' ')[0],
         contrato: { inicio: mentorada.contratoInicio, fim: mentorada.contratoFim },
         tutorias: { feitas: tutoriasFeitas, total: tutoriasDoCiclo.length },
-        horas: {
-          livres: banco ? emHoras(banco.livres) : '—',
-          gastas: banco ? emHoras(banco.usadas + banco.agendadas) : '—',
-          // A fatia cheia é o que já saiu do banco: usado mais reservado.
-          usado: banco && banco.total > 0 ? ((banco.usadas + banco.agendadas) / banco.total) * 100 : 0,
-          total: banco ? emHoras(banco.total) : '—',
-        },
+        horas: medidorDaFernanda(banco),
         encontros,
-        tarefas: [],
+        // Só o medidor usa esta lista; a de verdade, que marca e desmarca, vai
+        // em `tarefas` logo abaixo. Por isso a origem não é preenchida aqui.
+        tarefas: (tarefas ?? [])
+          .filter((t) => !ano || noAno(ano, t.prazo, t.prazo))
+          .map((t) => ({ id: t.id, tarefa: t.tarefa, origem: '', feita: t.feita })),
         areas,
         projetos: emAndamento,
+        ciclo,
       }}
-      tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes />}
+      tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes ano={ano} />}
+      seletor={
+        <SeletorDeAno
+          anos={todos}
+          selecionado={ciclo}
+          caminho={`/mentoradas/${mentorada.id}`}
+          parametro="ciclo"
+          rotulo={rotulo}
+          mesmoComUm
+        />
+      }
     />
   );
 }

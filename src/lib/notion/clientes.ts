@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { queryDatabase } from './client';
 import { resolverDatabaseId } from './resolver';
 import { CRM } from './config';
+import { mentoradasDoModeloNovo } from './modelo';
 import { normalizarId } from './carteira';
 import { relationIds, texto, titulo } from './props';
 
@@ -34,6 +35,24 @@ export async function cadastrosDasClientes(): Promise<Cadastro[]> {
   }));
 }
 
+/**
+ * O usuário de login da cliente.
+ *
+ * Autorizar e conseguir entrar são duas coisas: a linha em `mentoradas_acesso`
+ * diz de quem é a área, e o usuário do Supabase é o que permite pedir o
+ * código. Ninguém se cadastra sozinho na porta de entrada, então quem libera
+ * cria os dois. Sem isso, a cliente que vem pela automação do CRM fica
+ * autorizada e mesmo assim ouve que o link não pôde ser enviado.
+ *
+ * Já existir não é erro: é só uma cliente que já tinha login.
+ */
+async function criarLogin(email: string): Promise<void> {
+  const { error } = await supabaseAdmin().auth.admin.createUser({ email, email_confirm: true });
+  if (error && !/already|exists|registered/i.test(error.message)) {
+    console.error('[clientes] não criei o login de', email, error.message);
+  }
+}
+
 export type AcessoLiberado = { email: string; nome: string; mentoradaId: string };
 
 export type ResultadoDosAcessos = {
@@ -58,6 +77,18 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
   const cadastros = await cadastrosDasClientes();
   const doCadastro = cadastros.filter((c) => c.email && c.areaId);
 
+  // Só entra quem já está no modelo novo da área de membros.
+  //
+  // O cadastro tem cliente de 2024 em diante, e nove delas continuam com a
+  // área ligada. Sem este corte, todas ganhariam acesso de uma vez na primeira
+  // vez que a automação rodasse. O modelo da área é o sinal certo: ele diz que
+  // a área está pronta para ser aberta, e não só que a linha existe.
+  //
+  // Falhou a leitura do modelo? Ninguém é liberado. Numa lista vazia por erro,
+  // abrir para todo mundo seria o pior dos dois enganos.
+  const novas = await mentoradasDoModeloNovo().catch(() => null);
+  const podeEntrar = novas && new Set(novas.map((m) => normalizarId(m.id)));
+
   const db = supabaseAdmin();
   const { data: atuais } = await db
     .from('mentoradas_acesso')
@@ -77,6 +108,10 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
     const daMentorada = existentes.find((a) => a.mentoradaId === c.areaId);
 
     if (!daMentorada) {
+      // Área ainda no modelo antigo: nada a fazer. Quando ela for migrada, a
+      // próxima passada libera sozinha.
+      if (!podeEntrar?.has(c.areaId!)) continue;
+
       // Pode já existir um acesso manual com esse mesmo e-mail: aí não há o que fazer.
       const { data: mesmoEmail } = await db.from('mentoradas_acesso').select('id').eq('email', c.email).maybeSingle();
       if (mesmoEmail) continue;
@@ -84,12 +119,14 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
       await db
         .from('mentoradas_acesso')
         .insert({ email: c.email, nome: c.nome, notion_page_id: c.areaId, ativa: true, origem: 'cadastro' });
+      await criarLogin(c.email);
       liberados.push({ email: c.email, nome: c.nome, mentoradaId: c.areaId! });
       continue;
     }
 
     if (daMentorada.email !== c.email) {
       await db.from('mentoradas_acesso').update({ email: c.email, nome: c.nome }).eq('id', daMentorada.id);
+      await criarLogin(c.email);
       trocados.push({ de: daMentorada.email, para: c.email, nome: c.nome });
     }
   }
@@ -109,6 +146,8 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
     liberados,
     trocados,
     removidos,
+    // A lista de "sem área" continua sendo a do cadastro inteiro: ela existe
+    // para você enxergar o que falta ligar, e não para decidir quem entra.
     semArea: cadastros.filter((c) => c.email && !c.areaId),
   };
 }

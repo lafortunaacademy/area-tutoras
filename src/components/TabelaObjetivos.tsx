@@ -65,8 +65,14 @@ export function TabelaObjetivos({ objetivos }: { objetivos: ItemPlanejamento[] }
  *
  * A ordem dos botões segue a da casa: o ano atual primeiro, os outros em ordem
  * decrescente, e "Sem ano" por último.
+ *
+ * Com `fixo`, quem manda é o ano aberto na área e os botões daqui somem: dois
+ * seletores de ano na mesma tela, um valendo mais que o outro, é o jeito mais
+ * rápido de a pessoa achar que o sistema está errado. Objetivo sem ano aparece
+ * junto em qualquer ano, pelo mesmo motivo de sempre: falta de preenchimento
+ * não é motivo para sumir com o que ela planejou.
  */
-export function ObjetivosPorAno({ objetivos }: { objetivos: ItemPlanejamento[] }) {
+export function ObjetivosPorAno({ objetivos, fixo }: { objetivos: ItemPlanejamento[]; fixo?: number | null }) {
   const anoAtual = String(new Date().getFullYear());
 
   const porAno = new Map<string, ItemPlanejamento[]>();
@@ -86,6 +92,17 @@ export function ObjetivosPorAno({ objetivos }: { objetivos: ItemPlanejamento[] }
   const [escolhido, setEscolhido] = useState(anos[0]);
   // O ano pode mudar quando a lista chega do Notion depois de um recarregamento.
   const ano = anos.includes(escolhido) ? escolhido : anos[0];
+
+  if (fixo) {
+    const doAno = [...(porAno.get(String(fixo)) ?? []), ...(porAno.get(SEM_ANO) ?? [])];
+    return doAno.length > 0 ? (
+      <TabelaObjetivos objetivos={doAno} />
+    ) : (
+      <p className="rounded-xl border border-dashed border-borda px-4 py-6 text-center text-sm text-texto-suave">
+        Nenhum objetivo para {fixo}.
+      </p>
+    );
+  }
 
   if (anos.length === 0) {
     return (

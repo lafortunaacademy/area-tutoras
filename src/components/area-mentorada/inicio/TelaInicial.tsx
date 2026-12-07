@@ -20,7 +20,12 @@ export type DadosDaTelaInicial = {
   contrato: { inicio: string | null; fim: string | null };
   /** Tutorias do ciclo: as com as tutoras, sem as com a Fernanda. */
   tutorias: { feitas: number; total: number };
-  horas: { livres: string; gastas: string; usado: number; total: string };
+  /**
+   * O medidor dos encontros com a Fernanda. Ele conta horas de 2027 em diante
+   * e quantidade de encontros nos ciclos anteriores, então o rótulo e as duas
+   * legendas vêm prontos de quem leu o ciclo.
+   */
+  horas: { rotulo: string; dentro: string; usado: number; legenda: [string, string] };
   encontros: {
     id: string;
     /** O tipo: Check-in, Planejamento, Criação, Tutoria. É o que ela procura. */
@@ -33,14 +38,18 @@ export type DadosDaTelaInicial = {
   areas: AreaDoNegocio[];
   /** Os mesmos cartões da página de projetos: área, tutoras e o quanto andou. */
   projetos: ProjetoNaTela[];
+  /**
+   * O ciclo aberto. Vai nos links daqui para que a página de destino abra no
+   * mesmo ano: sem ele, clicar em "ver mapa completo" depois de escolher 2026
+   * devolveria a mentorada ao ciclo atual.
+   */
+  ciclo?: string;
 };
-
-/** "12h" vira "12": dentro do anel a unidade só ocuparia espaço. */
-const semH = (v: string) => v.replace(/h$/i, '');
 
 export function TelaInicial({
   dados,
   tarefas,
+  seletor,
 }: {
   dados: DadosDaTelaInicial;
   /**
@@ -48,9 +57,16 @@ export function TelaInicial({
    * nada e cai na lista de exemplo, que é só desenho.
    */
   tarefas?: React.ReactNode;
+  /**
+   * Os botões de ano. Ficam junto dos medidores de propósito: é só o que eles
+   * mostram que muda de ano para ano, e um botão longe do número que ele muda
+   * não se explica sozinho.
+   */
+  seletor?: React.ReactNode;
 }) {
   const { mentoradaId } = dados;
   const pendentes = dados.tarefas.filter((t) => !t.feita).length;
+  const comCiclo = dados.ciclo ? `?ciclo=${encodeURIComponent(dados.ciclo)}` : '';
 
   return (
     <div className="space-y-4">
@@ -70,7 +86,8 @@ export function TelaInicial({
           <PeriodoDoContrato contrato={dados.contrato} />
         </div>
 
-        <Cartao className="flex items-center">
+        <Cartao className="flex flex-col justify-center gap-4">
+          {seletor ? <div className="flex justify-end">{seletor}</div> : null}
           <ul className="grid w-full gap-5 sm:grid-cols-3">
             <li>
               <Medidor
@@ -81,16 +98,16 @@ export function TelaInicial({
                   `${dados.tutorias.feitas} realizadas`,
                   `${Math.max(dados.tutorias.total - dados.tutorias.feitas, 0)} a realizar`,
                 ]}
-                href={`/mentoradas/${mentoradaId}/processo#sessoes`}
+                href={`/mentoradas/${mentoradaId}/processo${comCiclo}#sessoes`}
               />
             </li>
             <li>
               <Medidor
                 preenchido={dados.horas.usado}
-                dentro={`${semH(dados.horas.gastas)}/${semH(dados.horas.total)}`}
-                rotulo="Horas com a Fernanda"
-                legenda={[`${dados.horas.gastas} ocupadas`, `${dados.horas.livres} livres`]}
-                href={`/mentoradas/${mentoradaId}/processo#horas`}
+                dentro={dados.horas.dentro}
+                rotulo={dados.horas.rotulo}
+                legenda={dados.horas.legenda}
+                href={`/mentoradas/${mentoradaId}/processo${comCiclo}#horas`}
               />
             </li>
             <li>
@@ -199,14 +216,14 @@ export function TelaInicial({
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <Rotulo>Seu mapa do negócio</Rotulo>
             <Link
-              href={`/mentoradas/${mentoradaId}/mapa`}
+              href={`/mentoradas/${mentoradaId}/mapa${comCiclo}`}
               className="text-xs text-texto-suave underline transition hover:text-marca"
             >
               ver mapa completo
             </Link>
           </div>
 
-          <MapaEmMiniatura areas={dados.areas} href={`/mentoradas/${mentoradaId}/mapa`} />
+          <MapaEmMiniatura areas={dados.areas} href={`/mentoradas/${mentoradaId}/mapa${comCiclo}`} />
         </Cartao>
       ) : null}
 

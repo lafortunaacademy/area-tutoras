@@ -20,7 +20,7 @@ export const EXEMPLO: DadosDaTelaInicial = {
   nome: 'Mentorada',
   contrato: { inicio: '2026-03-02', fim: '2027-03-01' },
   tutorias: { feitas: 5, total: 12 },
-  horas: { livres: '6h', gastas: '9h', usado: 60, total: '15h' },
+  horas: { rotulo: 'Horas com a Fernanda', dentro: '9/15', usado: 60, legenda: ['9h ocupadas', '6h livres'] },
   encontros: [
     { id: '1', tipo: 'Check-in', data: '2026-11-22', pessoas: [{ id: FERNANDA, nome: 'Fernanda' }] },
     { id: '2', tipo: 'Tutoria | Comercial e vendas', data: '2026-11-29', pessoas: [{ id: ALLANA, nome: 'Allana' }] },
@@ -243,6 +243,10 @@ function enc(id: string, nome: string, data: string, previstas: number, realizad
 }
 
 export const BANCO = {
+  modo: 'horas' as const,
+  ciclo: 'Ciclo 2',
+  ciclos: ['Ciclo 2', 'Ciclo 1'],
+  cotas: [],
   total: 15,
   usadas: 5,
   agendadas: 4,

@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { queryDatabase } from './client';
 import { normalizarId } from './carteira';
 import { PROJETOS } from './config';
@@ -32,7 +33,15 @@ export type ProjetoDaMentoria = {
   planejadas: number;
 };
 
-export async function projetosDaMentorada(mentoradaId: string): Promise<ProjetoDaMentoria[]> {
+/**
+ * Guardada pela duração de uma tela só (`cache` do React).
+ *
+ * A mesma leitura era pedida várias vezes ao montar uma página — cada bloco
+ * pedia a sua —, e cada ida ao controle custa de meio a um segundo. Agora a
+ * primeira vale para todas as outras daquela tela. Nada fica guardado entre
+ * cliques: o conteúdo continua sendo lido do controle a cada visita.
+ */
+export const projetosDaMentorada = cache(async (mentoradaId: string): Promise<ProjetoDaMentoria[]> => {
   const dbId = await resolverDatabaseId('projetos');
   const linhas = await queryDatabase(dbId, {
     filter: { property: PROJETOS.cliente, relation: { contains: normalizarId(mentoradaId) } },
@@ -55,4 +64,4 @@ export async function projetosDaMentorada(mentoradaId: string): Promise<ProjetoD
     // Do que está em andamento para o que já acabou, e dentro disso pelo
     // começo: é a ordem em que a mentorada pensa no próprio trabalho.
     .sort((a, b) => (a.inicio ?? '9999').localeCompare(b.inicio ?? '9999') || a.nome.localeCompare(b.nome, 'pt-BR'));
-}
+});
