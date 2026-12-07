@@ -66,3 +66,21 @@ test('linhas soltas viram tópicos; frases com ponto não', () => {
   assert.equal(lista.texto, '• Não é isso\n• Não é aquilo');
   assert.equal(prosa.texto, 'Uma frase.\nOutra frase.');
 });
+
+test('o cardápio sai da tabela: nome, detalhes e só as marcações com sim', () => {
+  const linha = (celulas: string[]): BlocoSimples => ({ ...b('table_row', ''), celulas });
+  const tabela = b('table', 'New database', [
+    linha(['Tutoria', 'O que se trabalha', 'Individual', 'Time']),
+    linha(['Guarda-roupa', 'Looks\nCores', 'sim', 'não']),
+    linha(['', 'sem nome', 'sim', 'sim']),
+  ]);
+  assert.deepEqual(secoesDaTutora([b('callout', 'Cardápio', [tabela])]), [
+    {
+      titulo: 'Cardápio',
+      texto: '',
+      cardapio: [
+        { nome: 'Guarda-roupa', detalhes: [{ titulo: 'O que se trabalha', texto: '• Looks\n• Cores' }], etiquetas: ['Individual'] },
+      ],
+    },
+  ]);
+});

@@ -55,20 +55,58 @@ export function textoDaVisao(blocos: BlocoSimples[]): string {
   return '';
 }
 
-export type Secao = { titulo: string; texto: string };
+export type ItemDoCardapio = {
+  nome: string;
+  detalhes: { titulo: string; texto: string }[];
+  /** Os nomes das colunas de marcar que estão com "sim". */
+  etiquetas: string[];
+};
+
+export type Secao = { titulo: string; texto: string; cardapio?: ItemDoCardapio[] };
+
+/**
+ * As linhas de uma tabela do cardápio. A primeira linha é o cabeçalho e a
+ * primeira coluna é o nome; "sim" vira etiqueta, "não" e célula vazia somem.
+ */
+function itensDaTabela(tabela: BlocoSimples): ItemDoCardapio[] {
+  const [cabecalho, ...linhasDaTabela] = tabela.filhos;
+  const colunas = cabecalho?.celulas ?? [];
+  return linhasDaTabela.flatMap((l) => {
+    const [nome = '', ...resto] = (l.celulas ?? []).map((c) => c.trim());
+    if (!nome) return [];
+    const item: ItemDoCardapio = { nome, detalhes: [], etiquetas: [] };
+    resto.forEach((valor, i) => {
+      const coluna = (colunas[i + 1] ?? '').trim();
+      if (valor === 'sim') item.etiquetas.push(coluna);
+      else if (valor && valor !== 'não') item.detalhes.push({ titulo: coluna, texto: emTopicos(valor.split('\n')) });
+    });
+    return [item];
+  });
+}
+
+const tabelas = (blocos: BlocoSimples[]): BlocoSimples[] =>
+  blocos.flatMap((b) => (b.tipo === 'table' ? [b] : tabelas(b.filhos)));
 
 function caixas(blocos: BlocoSimples[]): Secao[] {
   return blocos.flatMap((b) => {
+    // Tabela fora de qualquer caixa: é o cardápio solto na página.
+    if (b.tipo === 'table') {
+      const cardapio = itensDaTabela(b);
+      return cardapio.length ? [{ titulo: 'Cardápio', texto: '', cardapio }] : [];
+    }
     if (b.tipo !== 'callout' || b.filhos.some((f) => f.tipo === 'callout')) return caixas(b.filhos);
     const [titulo = '', ...resto] = b.texto.split('\n');
     const texto = [emTopicos(resto), ...b.filhos.flatMap(linhas)].filter(Boolean).join('\n\n');
-    return titulo.trim() && texto ? [{ titulo: titulo.trim().replace(/:$/, ''), texto }] : [];
+    const cardapio = tabelas(b.filhos).flatMap(itensDaTabela);
+    if (!titulo.trim() || (!texto && !cardapio.length)) return [];
+    const secao: Secao = { titulo: titulo.trim().replace(/:$/, ''), texto };
+    return [cardapio.length ? { ...secao, cardapio } : secao];
   });
 }
 
 /**
  * As caixas da página da tutora, na ordem em que a web as mostra ("Visão", "O
- * que não é", "Pré-requisitos"…). As internas já saíram em `tutoraDoHub`.
+ * que não é", "Cardápio"…). As internas já saíram em `tutoraDoHub`.
  */
 export function secoesDaTutora(blocos: BlocoSimples[]): Secao[] {
   const achadas = caixas(blocos);
