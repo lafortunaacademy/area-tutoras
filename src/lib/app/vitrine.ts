@@ -12,10 +12,25 @@ const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '
 
 const TITULOS = new Set(['heading_1', 'heading_2', 'heading_3', 'callout']);
 
+/**
+ * Várias linhas num bloco só, sem ponto final em nenhuma, são uma lista de
+ * tópicos: cada uma ganha o marcador. Frases terminadas em ponto ficam como
+ * estão, e a linha que termina em ":" é a chamada da lista.
+ */
+function emTopicos(partes: string[]): string {
+  const limpas = partes.map((p) => p.trim()).filter(Boolean);
+  if (limpas.length < 2 || limpas.some((p) => /[.!?]$/.test(p))) return limpas.join('\n');
+  return limpas.map((p) => (p.endsWith(':') ? p : `• ${p.replace(/^[-•*]\s*/, '')}`)).join('\n');
+}
+
+/** Tabela e base de dentro da página têm nome, mas não têm texto para mostrar aqui. */
+const SEM_TEXTO = new Set(['table', 'child_database', 'child_page']);
+
 /** O texto de um bloco e de tudo que há dentro dele, um parágrafo por linha. */
 function linhas(b: BlocoSimples): string[] {
+  if (SEM_TEXTO.has(b.tipo)) return [];
   const item = b.tipo === 'bulleted_list_item' || b.tipo === 'numbered_list_item';
-  const texto = b.texto.trim();
+  const texto = item ? b.texto.trim() : emTopicos(b.texto.split('\n'));
   return [...(texto ? [item ? `• ${texto}` : texto] : []), ...b.filhos.flatMap(linhas)];
 }
 
@@ -46,7 +61,7 @@ function caixas(blocos: BlocoSimples[]): Secao[] {
   return blocos.flatMap((b) => {
     if (b.tipo !== 'callout' || b.filhos.some((f) => f.tipo === 'callout')) return caixas(b.filhos);
     const [titulo = '', ...resto] = b.texto.split('\n');
-    const texto = [...resto.map((l) => l.trim()).filter(Boolean), ...b.filhos.flatMap(linhas)].join('\n\n');
+    const texto = [emTopicos(resto), ...b.filhos.flatMap(linhas)].filter(Boolean).join('\n\n');
     return titulo.trim() && texto ? [{ titulo: titulo.trim().replace(/:$/, ''), texto }] : [];
   });
 }

@@ -392,11 +392,12 @@ function porPergunta(blocos: BlocoSimples[]): BlocoSimples[] {
  * que toda escrita faz antes de gravar. `null` quando o bloco não é de lá.
  */
 export async function blocoDaSessao(mentoradaId: string, sessaoId: string, blocoId: string) {
-  const pagina = await sessaoDaMentorada(mentoradaId, sessaoId);
-  if (!pagina) return null;
-
-  const bloco = await getBlock(blocoId).catch(() => null);
-  if (!bloco) return null;
+  // Juntas: cada ida ao Notion que se espera sozinha atrasa o salvamento.
+  const [pagina, bloco] = await Promise.all([
+    sessaoDaMentorada(mentoradaId, sessaoId),
+    getBlock(blocoId).catch(() => null),
+  ]);
+  if (!pagina || !bloco) return null;
   return (await moraNaPagina(bloco.parent, pagina.id)) ? bloco : null;
 }
 

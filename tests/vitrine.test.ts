@@ -48,7 +48,7 @@ test('as seções são as caixas da página, na ordem, sem as vazias', () => {
     b('paragraph', 'um'),
     b('divider', ''),
     b('column_list', '', [b('column', '', [b('callout', 'O que não é', [b('paragraph', 'dois')])])]),
-    b('callout', 'Cardápio', [b('table', '')]),
+    b('callout', 'Cardápio', [b('table', 'New database')]),
     b('callout', 'Duração típica da sessão\n1h30'),
   ];
   assert.deepEqual(secoesDaTutora(blocos), [
@@ -56,4 +56,13 @@ test('as seções são as caixas da página, na ordem, sem as vazias', () => {
     { titulo: 'O que não é', texto: 'dois' },
     { titulo: 'Duração típica da sessão', texto: '1h30' },
   ]);
+});
+
+test('linhas soltas viram tópicos; frases com ponto não', () => {
+  const [lista, prosa] = secoesDaTutora([
+    b('callout', 'O que não é', [b('paragraph', 'Não é isso\nNão é aquilo')]),
+    b('callout', 'Sobre', [b('paragraph', 'Uma frase.\nOutra frase.')]),
+  ]);
+  assert.equal(lista.texto, '• Não é isso\n• Não é aquilo');
+  assert.equal(prosa.texto, 'Uma frase.\nOutra frase.');
 });
