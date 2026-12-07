@@ -40,6 +40,11 @@ export function textoDaVisao(blocos: BlocoSimples[]): string {
   return '';
 }
 
+/** O ciclo aberto: o pedido, se for dela; senão o mais recente dela (a lista já vem do maior para o menor). */
+export function cicloDoApp(ciclos: string[], pedido?: string): string | undefined {
+  return pedido && ciclos.includes(pedido) ? pedido : ciclos[0];
+}
+
 /** O card Resultados: os números do negócio no ano pedido (ou no que a web abriria). */
 export function resultadosDoApp(gestao: GestaoDeResultados, pedido?: string) {
   const ano = anoSelecionado(gestao, pedido);

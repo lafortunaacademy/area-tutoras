@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resultadosDoApp, textoDaVisao } from '../src/lib/app/vitrine';
+import { cicloDoApp, resultadosDoApp, textoDaVisao } from '../src/lib/app/vitrine';
 import type { BlocoSimples } from '../src/lib/notion/blocks';
 import type { GestaoDeResultados } from '../src/lib/notion/gestao';
 
@@ -34,4 +34,10 @@ test('resultados: só o negócio, lucro com investimento e o melhor mês', () =>
   assert.equal(r.meses.length, 12);
   assert.deepEqual(r.meses[1], { rotulo: 'fev', faturamento: 200, lucro: -5 });
   assert.deepEqual(r.resumo, { faturamento: 300, lucro: 120, margem: 0.4, melhorMes: { rotulo: 'fev', valor: 200 } });
+});
+
+test('o ciclo é sempre um dos dela', () => {
+  assert.equal(cicloDoApp(['Ciclo 2', 'Ciclo 1']), 'Ciclo 2');
+  assert.equal(cicloDoApp(['Ciclo 2', 'Ciclo 1'], 'Ciclo 1'), 'Ciclo 1');
+  assert.equal(cicloDoApp(['Ciclo 2', 'Ciclo 1'], 'Ciclo 5'), 'Ciclo 2');
 });

@@ -4,14 +4,16 @@ import { progressoDaMentoria } from '@/lib/notion/jornada';
 import { bancoDeHoras } from '@/lib/notion/bancoDeHoras';
 import { sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
 import { tarefasDaMentorada } from '@/lib/notion/tarefas';
+import { cicloDoApp } from '@/lib/app/vitrine';
 
 /** Tudo o que a tela Início precisa, em um pedido só. */
 export const GET = (request: NextRequest) =>
   comMentorada(request, async ({ acesso, mentorada }) => {
-    const [progresso, banco, sessoes, tarefas] = await Promise.all([
-      progressoDaMentoria(mentorada),
-      bancoDeHoras(mentorada),
-      sessoesPorCiclo(mentorada),
+    const sessoes = await sessoesPorCiclo(mentorada);
+    const ciclo = cicloDoApp(sessoes.ciclos);
+    const [progresso, banco, tarefas] = await Promise.all([
+      progressoDaMentoria(mentorada, ciclo),
+      bancoDeHoras(mentorada, ciclo),
       tarefasDaMentorada(mentorada.id),
     ]);
 
