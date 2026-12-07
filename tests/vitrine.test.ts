@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cicloDoApp, resultadosDoApp, textoDaVisao } from '../src/lib/app/vitrine';
+import { cicloDoApp, resultadosDoApp, secoesDaTutora, textoDaVisao } from '../src/lib/app/vitrine';
 import type { BlocoSimples } from '../src/lib/notion/blocks';
 import type { GestaoDeResultados } from '../src/lib/notion/gestao';
 
@@ -40,4 +40,20 @@ test('o ciclo é sempre um dos dela', () => {
   assert.equal(cicloDoApp(['Ciclo 2', 'Ciclo 1']), 'Ciclo 2');
   assert.equal(cicloDoApp(['Ciclo 2', 'Ciclo 1'], 'Ciclo 1'), 'Ciclo 1');
   assert.equal(cicloDoApp(['Ciclo 2', 'Ciclo 1'], 'Ciclo 5'), 'Ciclo 2');
+});
+
+test('as seções são as caixas da página, na ordem, sem as vazias', () => {
+  const blocos = [
+    b('heading_2', 'Visão'),
+    b('paragraph', 'um'),
+    b('divider', ''),
+    b('column_list', '', [b('column', '', [b('callout', 'O que não é', [b('paragraph', 'dois')])])]),
+    b('callout', 'Cardápio', [b('table', '')]),
+    b('callout', 'Duração típica da sessão\n1h30'),
+  ];
+  assert.deepEqual(secoesDaTutora(blocos), [
+    { titulo: 'Visão', texto: 'um' },
+    { titulo: 'O que não é', texto: 'dois' },
+    { titulo: 'Duração típica da sessão', texto: '1h30' },
+  ]);
 });

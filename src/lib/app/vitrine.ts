@@ -40,6 +40,30 @@ export function textoDaVisao(blocos: BlocoSimples[]): string {
   return '';
 }
 
+export type Secao = { titulo: string; texto: string };
+
+function caixas(blocos: BlocoSimples[]): Secao[] {
+  return blocos.flatMap((b) => {
+    if (b.tipo !== 'callout' || b.filhos.some((f) => f.tipo === 'callout')) return caixas(b.filhos);
+    const [titulo = '', ...resto] = b.texto.split('\n');
+    const texto = [...resto.map((l) => l.trim()).filter(Boolean), ...b.filhos.flatMap(linhas)].join('\n\n');
+    return titulo.trim() && texto ? [{ titulo: titulo.trim().replace(/:$/, ''), texto }] : [];
+  });
+}
+
+/**
+ * As caixas da página da tutora, na ordem em que a web as mostra ("Visão", "O
+ * que não é", "Pré-requisitos"…). As internas já saíram em `tutoraDoHub`.
+ */
+export function secoesDaTutora(blocos: BlocoSimples[]): Secao[] {
+  const achadas = caixas(blocos);
+  const visao = textoDaVisao(blocos);
+  // A Visão escrita como cabeçalho solto não é caixa, mas entra do mesmo jeito.
+  return visao && !achadas.some((s) => semAcento(s.titulo) === 'visao')
+    ? [{ titulo: 'Visão', texto: visao }, ...achadas]
+    : achadas;
+}
+
 /** O ciclo aberto: o pedido, se for dela; senão o mais recente dela (a lista já vem do maior para o menor). */
 export function cicloDoApp(ciclos: string[], pedido?: string): string | undefined {
   return pedido && ciclos.includes(pedido) ? pedido : ciclos[0];
