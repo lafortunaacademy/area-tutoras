@@ -1,9 +1,9 @@
 /**
  * As partes da área da mentorada, e os nomes de ícone que a barra desenha.
  *
- * Mora fora dos componentes de propósito. A lista era exportada do
- * `MenuMentoradas`, que é `'use client'`: quem importava de lá no servidor
- * recebia um atalho para o módulo do cliente, não o array — dava para passar
+ * Mora fora dos componentes de propósito. Exportada de um componente
+ * `'use client'`, a lista não chega ao servidor: quem a importasse de lá
+ * receberia um atalho para o módulo do cliente, não o array — dava para passar
  * adiante como propriedade, mas não para percorrer. Aqui ela é dado comum, e
  * serve às duas pontas.
  */

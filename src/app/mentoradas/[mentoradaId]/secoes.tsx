@@ -737,7 +737,6 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
           .map((t) => ({ id: t.id, tarefa: t.tarefa, origem: '', feita: t.feita })),
         areas,
         projetos: emAndamento,
-        ciclo,
       }}
       tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes ano={ano} />}
     />

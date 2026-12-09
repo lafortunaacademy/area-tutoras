@@ -1,14 +1,12 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import {
-  ArrowLeft,
-  CircleDot,
-} from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
 import { iniciais } from '@/lib/iniciais';
 
-import { Carregando, SecaoInicio } from './secoes';
+import { TelaInicialCarregando } from '@/components/area-mentorada/inicio/TelaInicial';
+import { SecaoInicio } from './secoes';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,7 +73,16 @@ export default async function AreaDaMentoradaPage({
       </div>
 
 
-      <Suspense fallback={<Carregando icone={CircleDot} titulo="Seu resumo" altura="h-96" />}>
+      {/* A espera tem o desenho da tela, com o nome dela já escrito: assim
+          ela vê a área se montando, e não um bloco vazio que parece defeito. */}
+      <Suspense
+        fallback={
+          <TelaInicialCarregando
+            nome={mentorada.nome.split(' ')[0]}
+            contrato={{ inicio: mentorada.contratoInicio, fim: mentorada.contratoFim }}
+          />
+        }
+      >
         <SecaoInicio mentorada={mentorada} />
       </Suspense>
     </div>

@@ -38,12 +38,6 @@ export type DadosDaTelaInicial = {
   areas: AreaDoNegocio[];
   /** Os mesmos cartões da página de projetos: área, tutoras e o quanto andou. */
   projetos: ProjetoNaTela[];
-  /**
-   * O ciclo aberto. Vai nos links daqui para que a página de destino abra no
-   * mesmo ano: sem ele, clicar em "ver mapa completo" depois de escolher 2026
-   * devolveria a mentorada ao ciclo atual.
-   */
-  ciclo?: string;
 };
 
 export function TelaInicial({
@@ -66,25 +60,13 @@ export function TelaInicial({
 }) {
   const { mentoradaId } = dados;
   const pendentes = dados.tarefas.filter((t) => !t.feita).length;
-  const comCiclo = dados.ciclo ? `?ciclo=${encodeURIComponent(dados.ciclo)}` : '';
 
   return (
     <div className="space-y-4">
       {/* A frase à esquerda, fora de qualquer caixa, e o resumo à direita.
           O texto não precisa de moldura; os números precisam. */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.85fr)] lg:items-stretch">
-        <div className="flex min-w-0 flex-col justify-center">
-          <h1 className="display text-2xl leading-snug sm:text-3xl">
-            Seja bem-vinda, <em className="italic">{dados.nome}</em>
-          </h1>
-          <p className="mt-3 border-l-2 border-destaque pl-3 text-sm text-texto-suave">
-            Aqui, dinheiro, negócio e líder caminham juntos.
-          </p>
-
-          {/* O período da mentoria, discreto: não é o que ela veio ler, mas é
-              a pergunta que aparece sozinha no meio do ano. */}
-          <PeriodoDoContrato contrato={dados.contrato} />
-        </div>
+      <div className={PRIMEIRA_FILEIRA}>
+        <Saudacao nome={dados.nome} contrato={dados.contrato} />
 
         <Cartao className="flex flex-col justify-center gap-4">
           {seletor ? <div className="flex justify-end">{seletor}</div> : null}
@@ -98,7 +80,7 @@ export function TelaInicial({
                   `${dados.tutorias.feitas} realizadas`,
                   `${Math.max(dados.tutorias.total - dados.tutorias.feitas, 0)} a realizar`,
                 ]}
-                href={`/mentoradas/${mentoradaId}/processo${comCiclo}#sessoes`}
+                href={`/mentoradas/${mentoradaId}/processo#sessoes`}
               />
             </li>
             <li>
@@ -107,7 +89,7 @@ export function TelaInicial({
                 dentro={dados.horas.dentro}
                 rotulo={dados.horas.rotulo}
                 legenda={dados.horas.legenda}
-                href={`/mentoradas/${mentoradaId}/processo${comCiclo}#horas`}
+                href={`/mentoradas/${mentoradaId}/processo#horas`}
               />
             </li>
             <li>
@@ -216,14 +198,14 @@ export function TelaInicial({
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <Rotulo>Seu mapa do negócio</Rotulo>
             <Link
-              href={`/mentoradas/${mentoradaId}/mapa${comCiclo}`}
+              href={`/mentoradas/${mentoradaId}/mapa`}
               className="text-xs text-texto-suave underline transition hover:text-marca"
             >
               ver mapa completo
             </Link>
           </div>
 
-          <MapaEmMiniatura areas={dados.areas} href={`/mentoradas/${mentoradaId}/mapa${comCiclo}`} />
+          <MapaEmMiniatura areas={dados.areas} href={`/mentoradas/${mentoradaId}/mapa`} />
         </Cartao>
       ) : null}
 
@@ -237,6 +219,99 @@ export function TelaInicial({
       ) : null}
 
       <Convite hubHref={`/mentoradas/${mentoradaId}/tutorias`} />
+    </div>
+  );
+}
+
+/** A fileira de cima: a frase à esquerda, os medidores à direita. */
+const PRIMEIRA_FILEIRA = 'grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.85fr)] lg:items-stretch';
+
+/**
+ * A saudação: o nome dela, a frase da marca e o período da mentoria.
+ *
+ * É a única parte da tela inicial que não depende do controle — tudo isto já
+ * veio junto com a mentorada. Por isso é peça separada: enquanto o resto
+ * carrega, ela já aparece.
+ */
+export function Saudacao({
+  nome,
+  contrato,
+}: {
+  nome: string;
+  contrato: DadosDaTelaInicial['contrato'];
+}) {
+  return (
+    <div className="flex min-w-0 flex-col justify-center">
+      <h1 className="display text-2xl leading-snug sm:text-3xl">
+        Seja bem-vinda, <em className="italic">{nome}</em>
+      </h1>
+      <p className="mt-3 border-l-2 border-destaque pl-3 text-sm text-texto-suave">
+        Aqui, dinheiro, negócio e líder caminham juntos.
+      </p>
+
+      {/* O período da mentoria, discreto: não é o que ela veio ler, mas é
+          a pergunta que aparece sozinha no meio do ano. */}
+      <PeriodoDoContrato contrato={contrato} />
+    </div>
+  );
+}
+
+/**
+ * A tela inicial enquanto o controle responde.
+ *
+ * Tem o desenho da tela de verdade, com a saudação já escrita e o lugar de
+ * cada bloco marcado. Antes era um retângulo cinza do tamanho da tela inteira,
+ * que não parecia espera: parecia defeito.
+ */
+export function TelaInicialCarregando({
+  nome,
+  contrato,
+}: {
+  nome: string;
+  contrato: DadosDaTelaInicial['contrato'];
+}) {
+  const vazio = 'animate-pulse rounded-lg bg-superficie-2/70';
+
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <div className={PRIMEIRA_FILEIRA}>
+        <Saudacao nome={nome} contrato={contrato} />
+
+        <Cartao className="flex flex-col justify-center gap-4">
+          <ul className="grid w-full gap-5 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="flex items-center gap-3">
+                <span aria-hidden className={`size-[5rem] shrink-0 animate-pulse rounded-full bg-superficie-2/70`} />
+                <span className="block min-w-0 flex-1 space-y-2">
+                  <span aria-hidden className={`block h-3 w-full ${vazio}`} />
+                  <span aria-hidden className={`block h-2.5 w-4/5 ${vazio}`} />
+                  <span aria-hidden className={`block h-2.5 w-3/5 ${vazio}`} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Cartao>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {['Próximos encontros', 'Suas tarefas'].map((titulo) => (
+          <Cartao key={titulo}>
+            <Rotulo>{titulo}</Rotulo>
+            <ul className="mt-3 space-y-3">
+              {[0, 1, 2].map((i) => (
+                <li key={i} aria-hidden className={`h-11 ${vazio}`} />
+              ))}
+            </ul>
+          </Cartao>
+        ))}
+      </div>
+
+      <Cartao>
+        <Rotulo>Seu mapa do negócio</Rotulo>
+        <div aria-hidden className={`mt-3 h-40 ${vazio}`} />
+      </Cartao>
+
+      <span className="sr-only">Carregando o seu resumo…</span>
     </div>
   );
 }
