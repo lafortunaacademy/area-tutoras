@@ -1,0 +1,44 @@
+/**
+ * As partes da área da mentorada, e os nomes de ícone que a barra desenha.
+ *
+ * Mora fora dos componentes de propósito. A lista era exportada do
+ * `MenuMentoradas`, que é `'use client'`: quem importava de lá no servidor
+ * recebia um atalho para o módulo do cliente, não o array — dava para passar
+ * adiante como propriedade, mas não para percorrer. Aqui ela é dado comum, e
+ * serve às duas pontas.
+ */
+
+/** Os ícones que a barra da esquerda sabe desenhar. */
+export type NomeDeIcone =
+  | 'configuracoes'
+  | 'tutoras'
+  | 'membros'
+  | 'inicio'
+  | 'mentoradas'
+  | 'mapa'
+  | 'processo'
+  | 'hub';
+
+/**
+ * Atalho para uma parte da página da mentorada. `ancora` é o id da seção na
+ * página; `rota` leva a uma subpágina (ex.: "gestao-de-resultados").
+ */
+export type SecaoMenu = {
+  rotulo: string;
+  ancora?: string;
+  rota?: string;
+  filhos?: SecaoMenu[];
+  /** Usado quando a seção vira item de primeiro nível na barra da mentorada. */
+  icone?: NomeDeIcone;
+};
+
+/**
+ * No menu lateral, na barra da mentorada, na faixa de atalhos do celular e na
+ * prévia. Uma lista só, para as quatro nunca discordarem.
+ */
+export const SECOES_DA_MENTORADA: SecaoMenu[] = [
+  { rotulo: 'Início', icone: 'inicio' },
+  { rotulo: 'Mapa do negócio', rota: 'mapa', icone: 'mapa' },
+  { rotulo: 'Seu processo de mentoria', rota: 'processo', icone: 'processo' },
+  { rotulo: 'HUB de tutoras', rota: 'tutorias', icone: 'hub' },
+];

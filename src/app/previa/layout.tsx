@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { BarraDeAreas, type ItemDaBarra } from '@/components/BarraDeAreas';
-import { SECOES_DA_MENTORADA } from '@/components/MenuMentoradas';
+import { SECOES_DA_MENTORADA } from '@/lib/secoesDaArea';
 import { AvisoDaPrevia } from './AvisoDaPrevia';
 
 /**
@@ -27,15 +27,17 @@ export default function PreviaLayout({ children }: { children: React.ReactNode }
         base="/previa"
         secoesDaMentorada={SECOES_DA_MENTORADA}
         secoes={
-          [
-            {
-              href: '/previa',
-              base: '/previa',
-              rotulo: 'Minha área',
-              icone: 'membros',
-              comLista: true,
-            },
-          ] as ItemDaBarra[]
+          // As partes da área vêm direto, como na barra da mentorada.
+          SECOES_DA_MENTORADA.map((sec) => {
+            const base = `/previa${sec.rota ? `/${sec.rota}` : ''}`;
+            return {
+              href: base,
+              base,
+              rotulo: sec.rotulo,
+              icone: sec.icone ?? 'membros',
+              exato: !sec.rota,
+            } satisfies ItemDaBarra;
+          })
         }
       />
 

@@ -6,8 +6,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { rolarAte } from '@/lib/ancora';
-import type { SecaoMenu } from '@/components/MenuMentoradas';
-import { GraduationCap, Home, Search, Settings, Sparkles, Users } from 'lucide-react';
+import type { NomeDeIcone, SecaoMenu } from '@/lib/secoesDaArea';
+import { GraduationCap, Home, Map, Route, Search, Settings, Sparkles, Users } from 'lucide-react';
 import { BotaoTema } from '@/components/BotaoTema';
 import { FotoDaTutora } from '@/components/area-mentorada/FotoDaTutora';
 import { iniciais } from '@/lib/iniciais';
@@ -30,23 +30,33 @@ const AREAS: ItemDaBarra[] = [
  * O ícone vai por nome, não por componente: o que atravessa do servidor para
  * cá tem de ser dado simples, e função não é.
  */
-const ICONES = {
+const ICONES: Record<NomeDeIcone, typeof Home> = {
   configuracoes: Settings,
   tutoras: GraduationCap,
   membros: Sparkles,
   inicio: Home,
   mentoradas: Users,
-} as const;
+  mapa: Map,
+  processo: Route,
+  hub: GraduationCap,
+};
 
 export type ItemDaBarra = {
   href: string;
   base: string;
   rotulo: string;
-  icone: keyof typeof ICONES;
+  icone: NomeDeIcone;
   /** Pendura a busca e a lista de mentoradas embaixo deste item. */
   comLista?: boolean;
   /** Só a lista, sem um item por cima: quando o rótulo repetiria o da área. */
   semRotulo?: boolean;
+  /**
+   * Marca o item apenas no endereço exato dele.
+   *
+   * O "Início" da mentorada mora na raiz da área, que é começo do endereço de
+   * todas as outras partes: sem isto ele ficaria aceso em todas as telas.
+   */
+  exato?: boolean;
 };
 
 export function BarraDeAreas({
@@ -95,14 +105,10 @@ export function BarraDeAreas({
   const partes = (raiz: string) => {
     if (secoesDaMentorada.length === 0) return null;
 
-    // O ano escolhido acompanha, como no menu lateral e na faixa do celular.
-    const ciclo = busca2.get('ciclo');
-    const comCiclo = ciclo ? `?ciclo=${encodeURIComponent(ciclo)}` : '';
-
     return (
       <ul className="my-1 ml-3 space-y-px">
         {secoesDaMentorada.map((sec) => {
-          const destino = `${raiz}${sec.rota ? `/${sec.rota}` : ''}${comCiclo}${sec.ancora ? `#${sec.ancora}` : ''}`;
+          const destino = `${raiz}${sec.rota ? `/${sec.rota}` : ''}${sec.ancora ? `#${sec.ancora}` : ''}`;
           const naRota = sec.rota ? caminho.startsWith(`${raiz}/${sec.rota}`) : false;
           return (
             <li key={sec.rotulo}>
@@ -167,7 +173,7 @@ export function BarraDeAreas({
   );
 
   const item = (a: ItemDaBarra, ehArea = false) => {
-    const aqui = caminho === a.base || caminho.startsWith(`${a.base}/`);
+    const aqui = a.exato ? caminho === a.base : caminho === a.base || caminho.startsWith(`${a.base}/`);
     const Icone = ICONES[a.icone];
     // Quem tem lista mostra a busca; quem não tem (a própria mentorada) mostra
     // direto as partes da área dela.
@@ -186,7 +192,9 @@ export function BarraDeAreas({
         }`}
       >
         <Icone aria-hidden size={16} strokeWidth={1.8} className="shrink-0" />
-        <span className="min-w-0 truncate text-[14px] leading-snug">{a.rotulo}</span>
+        {/* Quebra em duas linhas em vez de cortar: "Seu processo de mentoria"
+            não cabe na largura da barra, e meio nome não é nome. */}
+        <span className="min-w-0 text-[14px] leading-snug">{a.rotulo}</span>
       </Link>
     );
 

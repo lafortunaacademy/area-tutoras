@@ -21,7 +21,6 @@ import {
   cicloEscolhido,
   tutorasDoProjeto,
 } from '../secoes';
-import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { noAno } from '@/lib/ano';
 
 export const dynamic = 'force-dynamic';
@@ -32,15 +31,8 @@ export const dynamic = 'force-dynamic';
  * Em cima, como está cada área hoje. Embaixo, os projetos que saíram daí:
  * é a leitura que liga o diagnóstico ao que está sendo feito a respeito.
  */
-export default async function MapaPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ mentoradaId: string }>;
-  searchParams: Promise<{ ano?: string; ciclo?: string }>;
-}) {
+export default async function MapaPage({ params }: { params: Promise<{ mentoradaId: string }> }) {
   const { mentoradaId } = await params;
-  const { ano: anoPedido, ciclo: cicloPedido } = await searchParams;
   const visitante = await exigirAcessoAMentorada(mentoradaId);
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
@@ -52,7 +44,7 @@ export default async function MapaPage({
     ciclos(mentorada),
   ]);
 
-  const ciclo = cicloEscolhido(osCiclos.todos, osCiclos.dela, cicloPedido);
+  const ciclo = cicloEscolhido(osCiclos.todos, osCiclos.dela);
   const ano = osCiclos.ano(ciclo);
 
   const sessoes = dados?.sessoes ?? [];
@@ -78,18 +70,6 @@ export default async function MapaPage({
           Cada área com o status de agora, o que está sendo trabalhado e o que ainda é um gargalo. Toque em
           ver detalhes.
         </p>
-
-        {/* O mesmo botão da tela inicial: a escolha de ano é uma só na área. */}
-        <div className="mt-4">
-          <SeletorDeAno
-            anos={osCiclos.todos}
-            selecionado={ciclo}
-            caminho={`/mentoradas/${mentorada.id}/mapa`}
-            parametro="ciclo"
-            rotulo={osCiclos.rotulo}
-            mesmoComUm
-          />
-        </div>
       </div>
 
       <Bloco icone={MapaIcone} titulo="Mapa da mentorada">
@@ -122,7 +102,7 @@ export default async function MapaPage({
       </Suspense>
 
       <Suspense fallback={<Carregando icone={Flag} titulo="Marcos & Conquistas" altura="h-48" />}>
-        <SecaoDashboard mentoradaId={mentorada.id} anoPedido={anoPedido ?? (ano ? String(ano) : undefined)} />
+        <SecaoDashboard mentoradaId={mentorada.id} anoPedido={ano ? String(ano) : undefined} />
       </Suspense>
     </div>
   );

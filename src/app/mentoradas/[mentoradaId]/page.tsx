@@ -27,13 +27,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function AreaDaMentoradaPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ mentoradaId: string }>;
-  searchParams: Promise<{ ciclo?: string }>;
 }) {
   const { mentoradaId } = await params;
-  const { ciclo: cicloPedido } = await searchParams;
   await exigirAcessoAMentorada(mentoradaId);
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
@@ -79,7 +76,7 @@ export default async function AreaDaMentoradaPage({
 
 
       <Suspense fallback={<Carregando icone={CircleDot} titulo="Seu resumo" altura="h-96" />}>
-        <SecaoInicio mentorada={mentorada} cicloPedido={cicloPedido} />
+        <SecaoInicio mentorada={mentorada} />
       </Suspense>
     </div>
   );

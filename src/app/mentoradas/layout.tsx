@@ -3,7 +3,7 @@ import { mentoradasDoModeloNovo } from '@/lib/notion/modelo';
 import { BarraDeAreas, type ItemDaBarra } from '@/components/BarraDeAreas';
 import { BarraVerComo } from '@/components/BarraVerComo';
 import { Cabecalho } from '@/components/Cabecalho';
-import { SECOES_DA_MENTORADA } from '@/components/MenuMentoradas';
+import { SECOES_DA_MENTORADA } from '@/lib/secoesDaArea';
 import { RolarParaAncora } from '@/components/area-mentorada/RolarParaAncora';
 import { AtalhosNoCelular } from '@/components/area-mentorada/AtalhosNoCelular';
 
@@ -47,15 +47,20 @@ export default async function MentoradasLayout({ children }: { children: React.R
                   semRotulo: true,
                 },
               ] as ItemDaBarra[])
-            : ([
-                {
-                  href: `/mentoradas/${visitante.mentoradaId}`,
-                  base: `/mentoradas/${visitante.mentoradaId}`,
-                  rotulo: 'Minha área',
-                  icone: 'membros',
-                  comLista: true,
-                },
-              ] as ItemDaBarra[])
+            : // A mentorada tem uma área só: um item "Minha área" por cima das
+              // partes dela era uma pasta com um andar a mais e nada dentro.
+              // As partes vêm direto, como itens de primeiro nível.
+              SECOES_DA_MENTORADA.map((sec) => {
+                const base = `/mentoradas/${visitante.mentoradaId}${sec.rota ? `/${sec.rota}` : ''}`;
+                return {
+                  href: base,
+                  base,
+                  rotulo: sec.rotulo,
+                  icone: sec.icone ?? 'membros',
+                  // O Início mora na raiz, que é começo do endereço das outras.
+                  exato: !sec.rota,
+                } satisfies ItemDaBarra;
+              })
         }
         mentoradas={visitante.admin ? mentoradas.map((m) => ({ id: m.id, nome: m.nome, foto: m.foto })) : []}
         base="/mentoradas"

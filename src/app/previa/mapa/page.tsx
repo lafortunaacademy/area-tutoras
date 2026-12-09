@@ -4,7 +4,6 @@ import { ObjetivosPorAno } from '@/components/TabelaObjetivos';
 import { LinhaDoTempo } from '@/components/area-mentorada/LinhaDoTempo';
 import { Tarefas } from '@/components/area-mentorada/Tarefas';
 import { Resultados } from '@/components/area-mentorada/Resultados';
-import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { MapaDoNegocio } from '@/components/area-mentorada/MapaDoNegocio';
 import { Projetos } from '@/components/area-mentorada/Projetos';
 import { projetosPorArea } from '@/lib/notion/mapaDoNegocio';
@@ -97,15 +96,6 @@ export default function PreviaDoMapa() {
         // Na prévia a tabela dos meses abre para edição, mas não grava: os
         // meses são inventados e não existem no controle.
         mentoradaId="exemplo"
-        seletorDeAno={
-          <SeletorDeAno
-            anos={['2024', '2025', '2026']}
-            selecionado={RESULTADOS.ano}
-            caminho="/previa/mapa"
-            ancora="faturamento"
-            mesmoComUm
-          />
-        }
       />
     </div>
   );
