@@ -37,7 +37,7 @@ import { Bloco } from '@/components/area-mentorada/Bloco';
 import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
 import { fatiasPorTipo, montarFatias } from '@/components/area-mentorada/fatias';
 import { TutoriasPorMes } from '@/components/area-mentorada/TutoriasPorMes';
-import { anoSelecionado } from '@/components/area-mentorada/financeiro';
+import { anoSelecionado, anosDisponiveis } from '@/components/area-mentorada/financeiro';
 import { LinhaDoTempo } from '@/components/area-mentorada/LinhaDoTempo';
 import { Tarefas } from '@/components/area-mentorada/Tarefas';
 import { MESES, TRIMESTRES } from '@/components/area-mentorada/eixos';
@@ -580,6 +580,19 @@ export function DashboardFinanceiro({
         dados={resultadosDoAno(gestao, ano)}
         mentoradaId={mentoradaId}
         detalheHref={`/mentoradas/${mentoradaId}/gestao-de-resultados`}
+        // O histórico financeiro é ano a ano por natureza, como as sessões:
+        // aqui os botões ficam. Com um ano só não há o que escolher, e o
+        // `Resultados` escreve o ano no lugar deles.
+        seletorDeAno={
+          anosDisponiveis(gestao).length > 1 ? (
+            <SeletorDeAno
+              anos={anosDisponiveis(gestao)}
+              selecionado={ano}
+              caminho={`/mentoradas/${mentoradaId}/mapa`}
+              ancora="faturamento"
+            />
+          ) : undefined
+        }
       />
     </div>
   );

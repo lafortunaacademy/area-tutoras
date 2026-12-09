@@ -31,8 +31,16 @@ export const dynamic = 'force-dynamic';
  * Em cima, como está cada área hoje. Embaixo, os projetos que saíram daí:
  * é a leitura que liga o diagnóstico ao que está sendo feito a respeito.
  */
-export default async function MapaPage({ params }: { params: Promise<{ mentoradaId: string }> }) {
+export default async function MapaPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ mentoradaId: string }>;
+  /** `ano` é dos botões dos Resultados, o recorte de ano que sobrou nesta página. */
+  searchParams: Promise<{ ano?: string }>;
+}) {
   const { mentoradaId } = await params;
+  const { ano: anoPedido } = await searchParams;
   const visitante = await exigirAcessoAMentorada(mentoradaId);
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
@@ -108,7 +116,7 @@ export default async function MapaPage({ params }: { params: Promise<{ mentorada
       </div>
 
       <Suspense fallback={<Carregando icone={Flag} titulo="Marcos & Conquistas" altura="h-48" />}>
-        <SecaoDashboard mentoradaId={mentorada.id} anoPedido={ano ? String(ano) : undefined} />
+        <SecaoDashboard mentoradaId={mentorada.id} anoPedido={anoPedido ?? (ano ? String(ano) : undefined)} />
       </Suspense>
     </div>
   );
