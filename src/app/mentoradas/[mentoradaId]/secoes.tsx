@@ -17,7 +17,7 @@ import { projetosDaMentorada } from '@/lib/notion/projetos';
 import { marcosDaMentorada } from '@/lib/notion/marcos';
 import { bancoDeHoras, type BancoDeHoras as Banco } from '@/lib/notion/bancoDeHoras';
 import { Projetos } from '@/components/area-mentorada/Projetos';
-import { TelaInicial } from '@/components/area-mentorada/inicio/TelaInicial';
+import { Medidores, RestoDaTelaInicial } from '@/components/area-mentorada/inicio/TelaInicial';
 import { mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
 import { assuntoDoEncontro, emHoras, ehDoAdvisor } from '@/lib/notion/bancoDeHoras';
 import { nomesDasTutoras } from '@/lib/notion/tutora';
@@ -654,35 +654,68 @@ export function DashboardVazio({ ano }: { ano: string }) {
 
 
 /**
- * A tela inicial inteira: busca o que ela precisa e entrega pronto.
+ * O topo da tela inicial: a saudação já veio com a página, aqui vêm os três
+ * medidores.
  *
- * Uma seção só, e não cinco, porque quase tudo aqui vem das mesmas duas
- * consultas. Dividir em blocos independentes faria a mesma leitura do
- * controle quatro vezes para desenhar uma tela que a pessoa lê de uma vez.
+ * Separado do resto de propósito. Ele responde com três leituras rápidas, sem
+ * o mapa do negócio, que é a mais cara da tela: assim os números aparecem em
+ * vez de esperar pelo bloco mais lento.
  */
-export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
+export async function SecaoMedidores({ mentorada }: { mentorada: Mentorada }) {
   const { todos, dela, ano: anoDoCiclo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela);
   const ano = anoDoCiclo(ciclo);
 
-  // Quem lista as tarefas é a própria SecaoTarefas, que além de mostrar também
-  // marca e desmarca. Mesmo assim elas são lidas aqui: o medidor do topo conta
-  // quantas são e quantas estão feitas, e sem essa contagem ele mostrava 0 de 0
-  // para todas as mentoradas, com a lista cheia logo abaixo. A leitura é a
-  // mesma, guardada, então não custa uma segunda ida ao controle.
-  const [banco, dados, projetos, areas, advisor, tutoras, tarefas] = await Promise.all([
+  const [banco, dados, tarefas] = await Promise.all([
     bancoDeHoras(mentorada, ciclo).catch(() => null),
     sessoesPorCiclo(mentorada).catch(() => null),
-    projetosDaMentorada(mentorada.id).catch(() => []),
-    mapaDoNegocio(mentorada.id).catch(() => []),
-    advisorDoHub().catch(() => null),
-    nomesDasTutoras().catch(() => new Map<string, string>()),
     tarefasDaMentorada(mentorada.id).catch(() => null),
   ]);
 
   // As tutorias do ciclo: as com a Fernanda têm banco próprio e não entram.
   const tutoriasDoCiclo = (dados?.sessoes ?? []).filter((s) => s.ciclo === ciclo && !ehDoAdvisor(s));
-  const tutoriasFeitas = tutoriasDoCiclo.filter((s) => s.status === TUTORIA_REALIZADA).length;
+  const doAno = (tarefas ?? []).filter((t) => !ano || noAno(ano, t.prazo, t.prazo));
+
+  return (
+    <Medidores
+      mentoradaId={mentorada.id}
+      tutorias={{
+        feitas: tutoriasDoCiclo.filter((s) => s.status === TUTORIA_REALIZADA).length,
+        total: tutoriasDoCiclo.length,
+      }}
+      horas={medidorDaFernanda(banco)}
+      tarefas={{ total: doAno.length, feitas: doAno.filter((t) => t.feita).length }}
+    />
+  );
+}
+
+/**
+ * O resto da tela inicial: próximos encontros, tarefas, o mapa em miniatura e
+ * os projetos.
+ *
+ * Tudo aqui depende do mapa do negócio, de um jeito ou de outro — até o nome
+ * da área de cada encontro sai dele —, então vale a pena esperar junto, com os
+ * números já na tela.
+ */
+export async function SecaoResumo({ mentorada }: { mentorada: Mentorada }) {
+  // Estas quatro não dependem do ciclo, e o mapa é a leitura mais cara da
+  // tela: saem na frente, enquanto o ciclo ainda está sendo descoberto.
+  const oMapa = mapaDoNegocio(mentorada.id).catch(() => []);
+  const osProjetos = projetosDaMentorada(mentorada.id).catch(() => []);
+  const oAdvisor = advisorDoHub().catch(() => null);
+  const asTutoras = nomesDasTutoras().catch(() => new Map<string, string>());
+
+  const { todos, dela, ano: anoDoCiclo } = await ciclos(mentorada);
+  const ciclo = cicloEscolhido(todos, dela);
+  const ano = anoDoCiclo(ciclo);
+
+  const [dados, projetos, areas, advisor, tutoras] = await Promise.all([
+    sessoesPorCiclo(mentorada).catch(() => null),
+    osProjetos,
+    oMapa,
+    oAdvisor,
+    asTutoras,
+  ]);
 
   const hoje = new Date().toISOString().slice(0, 10);
 
@@ -722,22 +755,11 @@ export async function SecaoInicio({ mentorada }: { mentorada: Mentorada }) {
   }));
 
   return (
-    <TelaInicial
-      dados={{
-        mentoradaId: mentorada.id,
-        nome: mentorada.nome.split(' ')[0],
-        contrato: { inicio: mentorada.contratoInicio, fim: mentorada.contratoFim },
-        tutorias: { feitas: tutoriasFeitas, total: tutoriasDoCiclo.length },
-        horas: medidorDaFernanda(banco),
-        encontros,
-        // Só o medidor usa esta lista; a de verdade, que marca e desmarca, vai
-        // em `tarefas` logo abaixo. Por isso a origem não é preenchida aqui.
-        tarefas: (tarefas ?? [])
-          .filter((t) => !ano || noAno(ano, t.prazo, t.prazo))
-          .map((t) => ({ id: t.id, tarefa: t.tarefa, origem: '', feita: t.feita })),
-        areas,
-        projetos: emAndamento,
-      }}
+    <RestoDaTelaInicial
+      mentoradaId={mentorada.id}
+      encontros={encontros}
+      areas={areas}
+      projetos={emAndamento}
       tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes ano={ano} />}
     />
   );

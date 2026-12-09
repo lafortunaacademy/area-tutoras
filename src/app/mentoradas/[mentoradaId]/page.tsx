@@ -5,8 +5,13 @@ import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
 import { iniciais } from '@/lib/iniciais';
 
-import { TelaInicialCarregando } from '@/components/area-mentorada/inicio/TelaInicial';
-import { SecaoInicio } from './secoes';
+import {
+  MedidoresCarregando,
+  PRIMEIRA_FILEIRA,
+  RestoCarregando,
+  Saudacao,
+} from '@/components/area-mentorada/inicio/TelaInicial';
+import { SecaoMedidores, SecaoResumo } from './secoes';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,18 +78,26 @@ export default async function AreaDaMentoradaPage({
       </div>
 
 
-      {/* A espera tem o desenho da tela, com o nome dela já escrito: assim
-          ela vê a área se montando, e não um bloco vazio que parece defeito. */}
-      <Suspense
-        fallback={
-          <TelaInicialCarregando
+      {/* A tela chega em três tempos. A saudação já está pronta aqui, sem
+          pedir nada ao controle. Os medidores vêm logo atrás, com as leituras
+          rápidas. O resto, que depende do mapa do negócio, entra por último —
+          no lugar dele fica o desenho do bloco, não um vazio que parece
+          defeito. */}
+      <div className="space-y-4">
+        <div className={PRIMEIRA_FILEIRA}>
+          <Saudacao
             nome={mentorada.nome.split(' ')[0]}
             contrato={{ inicio: mentorada.contratoInicio, fim: mentorada.contratoFim }}
           />
-        }
-      >
-        <SecaoInicio mentorada={mentorada} />
-      </Suspense>
+          <Suspense fallback={<MedidoresCarregando />}>
+            <SecaoMedidores mentorada={mentorada} />
+          </Suspense>
+        </div>
+
+        <Suspense fallback={<RestoCarregando />}>
+          <SecaoResumo mentorada={mentorada} />
+        </Suspense>
+      </div>
     </div>
   );
 }
