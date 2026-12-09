@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import type { TutoraDoHub } from '@/lib/notion/hub';
 import type { BlocoSimples } from '@/lib/notion/blocks';
@@ -30,16 +31,27 @@ function buscarTutora(id: string): Promise<BlocoSimples[]> {
  * mentorada clica numa, lê, clica na seguinte e segue comparando, com o
  * mosaico sempre à vista.
  *
- * No mosaico vai só o retrato quadrado e o nome. As áreas de cada uma saíram
- * dali: com uma, duas ou quatro etiquetas por pessoa, cada cartão ficava de
- * uma altura e a grade saía torta. Quem procura por área tem o filtro acima, e
- * as áreas continuam escritas no painel de baixo.
+ * O cartão é o retrato. A foto ocupa o cartão inteiro, em pé, e o nome vem
+ * escrito por cima do pé dela: é uma parede de rostos, que é como se conhece
+ * gente. Antes era uma lista de linhas com um avatar de um centímetro, onde
+ * todas as doze pareciam a mesma pessoa.
  *
- * Enquanto ninguém escolhe ninguém, não há nada embaixo.
+ * Quem chega pelo menu lateral vem com `?tutora=<id>` no endereço, e a página
+ * já abre naquela. Enquanto ninguém escolhe ninguém, não há nada embaixo.
  */
 export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
-  const [aberta, setAberta] = useState<TutoraDoHub | null>(null);
+  const pedida = useSearchParams().get('tutora');
+  const [aberta, setAberta] = useState<string | null>(pedida);
+  const [ultimoPedido, setUltimoPedido] = useState<string | null>(pedida);
   const [area, setArea] = useState<string | null>(null);
+
+  // O endereço mudou (ela clicou noutro nome no menu): a escolha acompanha.
+  // Ajustado durante o desenho, e não num efeito, para a tela nunca aparecer
+  // um quadro inteiro com a tutora antiga.
+  if (pedida !== ultimoPedido) {
+    setUltimoPedido(pedida);
+    setAberta(pedida);
+  }
 
   if (tutoras.length === 0) {
     return <p className="text-sm text-texto-suave">Nenhuma tutora ativa no momento.</p>;
@@ -47,6 +59,7 @@ export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
 
   const areas = [...new Set(tutoras.flatMap((t) => t.especialidades))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const visiveis = area ? tutoras.filter((t) => t.especialidades.includes(area)) : tutoras;
+  const escolhida = tutoras.find((t) => t.id === aberta) ?? null;
 
   return (
     <>
@@ -71,44 +84,45 @@ export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
       </div>
 
       {/* Quatro por fileira: com doze tutoras fecham três fileiras cheias. */}
-      <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {visiveis.map((t) => {
-          const escolhida = aberta?.id === t.id;
+          const estaAberta = escolhida?.id === t.id;
           return (
             <li key={t.id}>
               <button
                 type="button"
                 // Clicar de novo em quem já está aberta fecha: é o caminho de
                 // volta sem precisar de um botão de fechar.
-                onClick={() => setAberta(escolhida ? null : t)}
+                onClick={() => setAberta(estaAberta ? null : t.id)}
                 onMouseEnter={() => void buscarTutora(t.id).catch(() => {})}
                 onFocus={() => void buscarTutora(t.id).catch(() => {})}
-                aria-pressed={escolhida}
+                aria-pressed={estaAberta}
                 aria-controls="tutora-escolhida"
-                className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${
-                  escolhida
-                    ? 'border-marca bg-marca-suave'
-                    : 'border-borda bg-superficie hover:border-marca hover:bg-fundo'
+                className={`group block w-full overflow-hidden rounded-2xl text-left transition ${
+                  estaAberta
+                    ? 'ring-2 ring-marca ring-offset-2 ring-offset-superficie'
+                    : 'ring-1 ring-borda hover:ring-marca'
                 }`}
               >
-                {/* Retrato pequeno e redondo, do tamanho de um avatar. A foto
-                    aqui identifica; quem quiser olhar o rosto abre o painel. */}
-                <Foto
-                  tutora={t}
-                  className="size-11 shrink-0 rounded-full"
-                  carregar="lazy"
-                  posicao="object-[center_30%]"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className={`truncate text-sm leading-tight ${escolhida ? 'font-semibold text-marca' : 'font-medium'}`}>
-                    {t.nome}
-                  </p>
-                  {/* As áreas em uma linha de texto, e não em etiquetas: quem
-                      tem quatro delas esticava o cartão e torcia a grade. */}
-                  <p className="mt-1 truncate text-[11.5px] leading-tight text-texto-suave">
-                    {t.especialidades.join(' · ') || 'área a definir'}
-                  </p>
-                </div>
+                <span className="relative block aspect-[4/5] bg-marca-suave">
+                  <Foto
+                    tutora={t}
+                    className="absolute inset-0 size-full"
+                    carregar="lazy"
+                    posicao="object-[center_25%]"
+                  />
+                  {/* O nome vai por cima do pé da foto, sobre um véu escuro:
+                      assim o rosto fica inteiro e o nome continua legível em
+                      foto clara ou escura. */}
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/45 to-transparent px-3 pt-8 pb-2.5">
+                    <span className="block truncate text-[13.5px] leading-tight font-medium text-white">
+                      {t.nome}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[11px] leading-tight text-white/75">
+                      {t.especialidades.join(' · ') || 'área a definir'}
+                    </span>
+                  </span>
+                </span>
               </button>
             </li>
           );
@@ -116,7 +130,7 @@ export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
       </ul>
 
       <div id="tutora-escolhida" aria-live="polite">
-        {aberta ? <Detalhe key={aberta.id} tutora={aberta} /> : null}
+        {escolhida ? <Detalhe key={escolhida.id} tutora={escolhida} /> : null}
       </div>
     </>
   );

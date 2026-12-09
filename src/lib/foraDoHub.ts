@@ -1,3 +1,5 @@
+import { ADVISOR } from '@/lib/notion/config';
+
 /**
  * Quem não aparece no HUB que a mentorada vê.
  *
@@ -12,5 +14,12 @@
 const FORA_DO_HUB = [/^tânia/i];
 
 export function noHubDaCliente<T extends { nome: string }>(tutoras: T[]): T[] {
-  return tutoras.filter((t) => !FORA_DO_HUB.some((r) => r.test(t.nome.trim())));
+  return tutoras.filter((t) => {
+    const nome = t.nome.trim();
+    // A Fernanda conduz a mentoria; tutoria é das tutoras. No mosaico ela
+    // aparecia como mais uma opção de tutoria para marcar, que não é o que ela
+    // faz — e as sessões com ela já têm lugar próprio, no processo de mentoria.
+    if (nome.split(' ')[0].toLowerCase() === ADVISOR.toLowerCase()) return false;
+    return !FORA_DO_HUB.some((r) => r.test(nome));
+  });
 }

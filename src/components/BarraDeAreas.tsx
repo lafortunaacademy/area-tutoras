@@ -57,6 +57,8 @@ export type ItemDaBarra = {
    * todas as outras partes: sem isto ele ficaria aceso em todas as telas.
    */
   exato?: boolean;
+  /** Os blocos dentro da seção. Só aparecem quando ela está aberta. */
+  filhos?: SecaoMenu[];
 };
 
 export function BarraDeAreas({
@@ -224,6 +226,35 @@ export function BarraDeAreas({
         <div key={a.base} className="flex flex-col">
           {link}
           {partes(a.base)}
+        </div>
+      );
+    }
+
+    // Os blocos de dentro da seção, recuados, e só na seção aberta: fechadas,
+    // as quatro juntas virariam um índice de trinta linhas.
+    if (aqui && a.filhos?.length) {
+      return (
+        <div key={a.base} className="flex flex-col">
+          {link}
+          <ul className="my-1 ml-7 space-y-px border-l border-marca-contraste/20 pl-2">
+            {a.filhos.map((f) => (
+              <li key={f.rotulo}>
+                <Link
+                  // `a.base` já é o endereço da seção: falta a pergunta e a âncora.
+                  href={`${a.base}${f.busca ? `?${f.busca}` : ''}${f.ancora ? `#${f.ancora}` : ''}`}
+                  // Bloco da própria página: rola até ele em vez de recarregar.
+                  // Quem leva pergunta no endereço navega de verdade, porque é
+                  // ela que diz à página o que abrir.
+                  onClick={(e) => {
+                    if (!f.busca && f.ancora && rolarAte(f.ancora)) e.preventDefault();
+                  }}
+                  className="block rounded-lg px-2 py-1 text-[12px] leading-snug opacity-60 transition hover:bg-marca-contraste/10 hover:opacity-100"
+                >
+                  {f.rotulo}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       );
     }

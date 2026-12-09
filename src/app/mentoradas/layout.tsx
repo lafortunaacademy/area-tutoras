@@ -1,5 +1,8 @@
 import { exigirVisitante, getSessao } from '@/lib/session';
 import { mentoradasDoModeloNovo } from '@/lib/notion/modelo';
+import { tutorasDoHub } from '@/lib/notion/hub';
+import { noHubDaCliente } from '@/lib/foraDoHub';
+import type { SecaoMenu } from '@/lib/secoesDaArea';
 import { BarraDeAreas, type ItemDaBarra } from '@/components/BarraDeAreas';
 import { BarraVerComo } from '@/components/BarraVerComo';
 import { Cabecalho } from '@/components/Cabecalho';
@@ -20,9 +23,30 @@ export default async function MentoradasLayout({ children }: { children: React.R
   // O retrato de quem administra é o mesmo das outras áreas: sem isto, a
   // mesma pessoa aparecia de foto lá e de iniciais aqui.
   const sessao = await getSessao();
-  const todas = await mentoradasDoModeloNovo().catch(() => []);
+  // As duas leituras ficam guardadas entre visitas, então sair daqui custa
+  // pouco: a primeira paga, as seguintes não.
+  const [todas, tutoras] = await Promise.all([
+    mentoradasDoModeloNovo().catch(() => []),
+    tutorasDoHub().catch(() => []),
+  ]);
   // A mentorada só enxerga a própria página; o administrativo, todas.
   const mentoradas = visitante.admin ? todas : todas.filter((m) => m.id === visitante.mentoradaId);
+
+  // Os nomes das tutoras viram os blocos de dentro do HUB, na mesma ordem do
+  // mosaico. Cada um abre a página daquela tutora já escolhida.
+  const secoes: SecaoMenu[] = SECOES_DA_MENTORADA.map((sec) =>
+    sec.rota === 'tutorias'
+      ? {
+          ...sec,
+          filhos: noHubDaCliente(tutoras).map((t) => ({
+            rotulo: t.nome,
+            rota: 'tutorias',
+            ancora: undefined,
+            busca: `tutora=${t.id}`,
+          })),
+        }
+      : sec,
+  );
 
   return (
     <div className="flex min-h-dvh">
@@ -50,7 +74,7 @@ export default async function MentoradasLayout({ children }: { children: React.R
             : // A mentorada tem uma área só: um item "Minha área" por cima das
               // partes dela era uma pasta com um andar a mais e nada dentro.
               // As partes vêm direto, como itens de primeiro nível.
-              SECOES_DA_MENTORADA.map((sec) => {
+              secoes.map((sec) => {
                 const base = `/mentoradas/${visitante.mentoradaId}${sec.rota ? `/${sec.rota}` : ''}`;
                 return {
                   href: base,
@@ -59,12 +83,13 @@ export default async function MentoradasLayout({ children }: { children: React.R
                   icone: sec.icone ?? 'membros',
                   // O Início mora na raiz, que é começo do endereço das outras.
                   exato: !sec.rota,
+                  filhos: sec.filhos,
                 } satisfies ItemDaBarra;
               })
         }
         mentoradas={visitante.admin ? mentoradas.map((m) => ({ id: m.id, nome: m.nome, foto: m.foto })) : []}
         base="/mentoradas"
-        secoesDaMentorada={SECOES_DA_MENTORADA}
+        secoesDaMentorada={secoes}
       />
 
       <div className="min-w-0 flex-1">
@@ -78,7 +103,7 @@ export default async function MentoradasLayout({ children }: { children: React.R
 
         <div className="mx-auto flex w-full max-w-6xl px-4 py-8 sm:px-6">
           <main className="min-w-0 flex-1">
-            <AtalhosNoCelular base="/mentoradas" secoes={SECOES_DA_MENTORADA} />
+            <AtalhosNoCelular base="/mentoradas" secoes={secoes} />
             {children}
           </main>
           <RolarParaAncora />

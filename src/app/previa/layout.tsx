@@ -36,6 +36,7 @@ export default function PreviaLayout({ children }: { children: React.ReactNode }
               rotulo: sec.rotulo,
               icone: sec.icone ?? 'membros',
               exato: !sec.rota,
+              filhos: sec.filhos,
             } satisfies ItemDaBarra;
           })
         }

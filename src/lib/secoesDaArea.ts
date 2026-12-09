@@ -28,6 +28,8 @@ export type SecaoMenu = {
   ancora?: string;
   rota?: string;
   filhos?: SecaoMenu[];
+  /** Pergunta no endereço, sem a "?" (ex.: "tutora=abc"), quando o bloco precisa de uma. */
+  busca?: string;
   /** Usado quando a seção vira item de primeiro nível na barra da mentorada. */
   icone?: NomeDeIcone;
 };
@@ -38,7 +40,33 @@ export type SecaoMenu = {
  */
 export const SECOES_DA_MENTORADA: SecaoMenu[] = [
   { rotulo: 'Início', icone: 'inicio' },
-  { rotulo: 'Mapa do negócio', rota: 'mapa', icone: 'mapa' },
-  { rotulo: 'Seu processo de mentoria', rota: 'processo', icone: 'processo' },
+  {
+    rotulo: 'Mapa do negócio',
+    rota: 'mapa',
+    icone: 'mapa',
+    // Os blocos da página, na ordem em que aparecem nela. Só abrem no menu
+    // quando a seção está aberta: fechada, a lista inteira seria um índice de
+    // coisas que não estão na tela.
+    filhos: [
+      { rotulo: 'Mapa', rota: 'mapa', ancora: 'mapa' },
+      { rotulo: 'Projetos', rota: 'mapa', ancora: 'projetos' },
+      { rotulo: 'Planejamento', rota: 'mapa', ancora: 'planejamento' },
+      { rotulo: 'Tarefas', rota: 'mapa', ancora: 'tarefas' },
+      { rotulo: 'Marcos & Conquistas', rota: 'mapa', ancora: 'marcos' },
+      { rotulo: 'Resultados', rota: 'mapa', ancora: 'faturamento' },
+    ],
+  },
+  {
+    rotulo: 'Seu processo de mentoria',
+    rota: 'processo',
+    icone: 'processo',
+    filhos: [
+      { rotulo: 'Banco de horas', rota: 'processo', ancora: 'horas' },
+      { rotulo: 'Progresso da mentoria', rota: 'processo', ancora: 'progresso' },
+      { rotulo: 'Sessões e tutorias', rota: 'processo', ancora: 'sessoes' },
+    ],
+  },
+  // Os filhos do HUB são os nomes das tutoras, que vêm do controle: quem monta
+  // a barra os pendura aqui na hora.
   { rotulo: 'HUB de tutoras', rota: 'tutorias', icone: 'hub' },
 ];

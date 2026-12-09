@@ -72,18 +72,22 @@ export default async function MapaPage({ params }: { params: Promise<{ mentorada
         </p>
       </div>
 
-      <Bloco icone={MapaIcone} titulo="Mapa da mentorada">
-        {areas instanceof Error ? (
-          <AvisoNotion erro={areas} detalhar={visitante.admin} />
-        ) : (
-          <MapaDoNegocio areas={areas} projetos={projetosPorArea(areas, projetos)} />
-        )}
-      </Bloco>
+      <div id="mapa" className="scroll-mt-6">
+        <Bloco icone={MapaIcone} titulo="Mapa da mentorada">
+          {areas instanceof Error ? (
+            <AvisoNotion erro={areas} detalhar={visitante.admin} />
+          ) : (
+            <MapaDoNegocio areas={areas} projetos={projetosPorArea(areas, projetos)} />
+          )}
+        </Bloco>
+      </div>
 
       {naTela.length > 0 ? (
-        <Bloco icone={MapaIcone} titulo="Projetos que saíram do mapa">
-          <Projetos projetos={naTela} areas={areas instanceof Error ? [] : areas} />
-        </Bloco>
+        <div id="projetos" className="scroll-mt-6">
+          <Bloco icone={MapaIcone} titulo="Projetos que saíram do mapa">
+            <Projetos projetos={naTela} areas={areas instanceof Error ? [] : areas} />
+          </Bloco>
+        </div>
       ) : null}
 
       {/* Depois do retrato de hoje, o que ela quer construir, o que já
@@ -97,9 +101,11 @@ export default async function MapaPage({ params }: { params: Promise<{ mentorada
 
       {/* A base inteira das tarefas mora aqui; na tela inicial fica só o que
           falta fazer. */}
-      <Suspense fallback={<Carregando icone={ListChecks} titulo="Tarefas da mentoria" altura="h-48" />}>
-        <SecaoTarefas mentoradaId={mentorada.id} ano={ano} />
-      </Suspense>
+      <div id="tarefas" className="scroll-mt-6">
+        <Suspense fallback={<Carregando icone={ListChecks} titulo="Tarefas da mentoria" altura="h-48" />}>
+          <SecaoTarefas mentoradaId={mentorada.id} ano={ano} />
+        </Suspense>
+      </div>
 
       <Suspense fallback={<Carregando icone={Flag} titulo="Marcos & Conquistas" altura="h-48" />}>
         <SecaoDashboard mentoradaId={mentorada.id} anoPedido={ano ? String(ano) : undefined} />
