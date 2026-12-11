@@ -36,10 +36,9 @@ test('resultados: só o negócio, lucro com investimento e o melhor mês', () =>
   assert.deepEqual(r.resumo, { faturamento: 300, lucro: 120, margem: 0.4, melhorMes: { rotulo: 'fev', valor: 200 } });
 });
 
-test('o ciclo é sempre um dos dela', () => {
+test('o ciclo é o de agora, o mais recente dela', () => {
   assert.equal(cicloDoApp(['Ciclo 2', 'Ciclo 1']), 'Ciclo 2');
-  assert.equal(cicloDoApp(['Ciclo 2', 'Ciclo 1'], 'Ciclo 1'), 'Ciclo 1');
-  assert.equal(cicloDoApp(['Ciclo 2', 'Ciclo 1'], 'Ciclo 5'), 'Ciclo 2');
+  assert.equal(cicloDoApp([]), undefined);
 });
 
 test('as seções são as caixas da página, na ordem, sem as vazias', () => {
