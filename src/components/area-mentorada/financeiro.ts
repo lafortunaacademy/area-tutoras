@@ -12,9 +12,17 @@ export function anoPrincipal(g: GestaoDeResultados, anoAtual: string): string {
   return anos.includes(anoAtual) ? anoAtual : (anos[0] ?? anoAtual);
 }
 
-/** Todos os anos com algum dado (meses, trimestres ou a base de anos), do mais recente ao mais antigo. */
+/**
+ * Todos os anos com algum dado (meses, trimestres ou a base de anos).
+ *
+ * O ano corrente vem primeiro, e os outros em ordem decrescente: é nele que a
+ * tela abre, e um botão aceso no meio da fileira custa a ser achado.
+ */
 export function anosDisponiveis(g: GestaoDeResultados): string[] {
-  return [...new Set([...anosComMovimento(g), ...g.anos.map((a) => a.ano)])].filter(Boolean).sort().reverse();
+  const atual = String(new Date().getFullYear());
+  return [...new Set([...anosComMovimento(g), ...g.anos.map((a) => a.ano)])]
+    .filter(Boolean)
+    .sort((a, b) => (a === atual ? -1 : b === atual ? 1 : b.localeCompare(a)));
 }
 
 /** O ano pedido no endereço (?ano=), se existir; senão o principal. */

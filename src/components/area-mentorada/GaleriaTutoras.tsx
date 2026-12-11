@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import type { TutoraDoHub } from '@/lib/notion/hub';
 import type { BlocoSimples } from '@/lib/notion/blocks';
@@ -35,11 +36,24 @@ function buscarTutora(id: string): Promise<BlocoSimples[]> {
  * uma altura e a grade saía torta. Quem procura por área tem o filtro acima, e
  * as áreas continuam escritas no painel de baixo.
  *
- * Enquanto ninguém escolhe ninguém, não há nada embaixo.
+ * Quem chega pelo menu lateral vem com `?tutora=<id>` no endereço, e a página
+ * já abre naquela. Enquanto ninguém escolhe ninguém, não há nada embaixo.
  */
 export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
-  const [aberta, setAberta] = useState<TutoraDoHub | null>(null);
+  const pedida = useSearchParams().get('tutora');
+  // Guardado por id, e não a tutora inteira: o endereço traz um id, e assim as
+  // duas pontas falam a mesma língua.
+  const [aberta, setAberta] = useState<string | null>(pedida);
+  const [ultimoPedido, setUltimoPedido] = useState<string | null>(pedida);
   const [area, setArea] = useState<string | null>(null);
+
+  // O endereço mudou (ela clicou noutro nome no menu): a escolha acompanha.
+  // Ajustado durante o desenho, e não num efeito, para a tela nunca chegar a
+  // mostrar um quadro inteiro com a tutora antiga.
+  if (pedida !== ultimoPedido) {
+    setUltimoPedido(pedida);
+    setAberta(pedida);
+  }
 
   if (tutoras.length === 0) {
     return <p className="text-sm text-texto-suave">Nenhuma tutora ativa no momento.</p>;
@@ -47,6 +61,7 @@ export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
 
   const areas = [...new Set(tutoras.flatMap((t) => t.especialidades))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const visiveis = area ? tutoras.filter((t) => t.especialidades.includes(area)) : tutoras;
+  const escolhidaAgora = tutoras.find((t) => t.id === aberta) ?? null;
 
   return (
     <>
@@ -73,14 +88,14 @@ export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
       {/* Quatro por fileira: com doze tutoras fecham três fileiras cheias. */}
       <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {visiveis.map((t) => {
-          const escolhida = aberta?.id === t.id;
+          const escolhida = escolhidaAgora?.id === t.id;
           return (
             <li key={t.id}>
               <button
                 type="button"
                 // Clicar de novo em quem já está aberta fecha: é o caminho de
                 // volta sem precisar de um botão de fechar.
-                onClick={() => setAberta(escolhida ? null : t)}
+                onClick={() => setAberta(escolhida ? null : t.id)}
                 onMouseEnter={() => void buscarTutora(t.id).catch(() => {})}
                 onFocus={() => void buscarTutora(t.id).catch(() => {})}
                 aria-pressed={escolhida}
@@ -116,7 +131,7 @@ export function GaleriaTutoras({ tutoras }: { tutoras: TutoraDoHub[] }) {
       </ul>
 
       <div id="tutora-escolhida" aria-live="polite">
-        {aberta ? <Detalhe key={aberta.id} tutora={aberta} /> : null}
+        {escolhidaAgora ? <Detalhe key={escolhidaAgora.id} tutora={escolhidaAgora} /> : null}
       </div>
     </>
   );

@@ -19,11 +19,12 @@ export default async function ProcessoPage({
   searchParams,
 }: {
   params: Promise<{ mentoradaId: string }>;
-  searchParams: Promise<{ ciclo?: string }>;
+  /** `ano` é dos botões das sessões, o único recorte de ano que sobrou na área. */
+  searchParams: Promise<{ ano?: string }>;
 }) {
   const { mentoradaId } = await params;
   const visitante = await exigirAcessoAMentorada(mentoradaId);
-  const { ciclo: cicloPedido } = await searchParams;
+  const { ano: anoPedido } = await searchParams;
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
   return (
@@ -37,19 +38,19 @@ export default async function ProcessoPage({
       <div className="mt-6 space-y-4">
         <div id="horas" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={Clock} titulo="Banco de horas com a Fernanda" altura="h-56" />}>
-            <SecaoBancoDeHoras mentorada={mentorada} cicloPedido={cicloPedido} />
+            <SecaoBancoDeHoras mentorada={mentorada} />
           </Suspense>
         </div>
 
         <div id="progresso" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={CircleDot} titulo="Progresso da mentoria" altura="h-56" />}>
-            <SecaoProgresso mentorada={mentorada} cicloPedido={cicloPedido} />
+            <SecaoProgresso mentorada={mentorada} />
           </Suspense>
         </div>
 
         <div id="sessoes" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={Video} titulo="Sessões e tutorias" altura="h-48" />}>
-            <SecaoSessoes mentorada={mentorada} cicloPedido={cicloPedido} detalhar={visitante.admin} />
+            <SecaoSessoes mentorada={mentorada} anoPedido={anoPedido} detalhar={visitante.admin} />
           </Suspense>
         </div>
 

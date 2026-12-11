@@ -38,12 +38,6 @@ export type DadosDaTelaInicial = {
   areas: AreaDoNegocio[];
   /** Os mesmos cartões da página de projetos: área, tutoras e o quanto andou. */
   projetos: ProjetoNaTela[];
-  /**
-   * O ciclo aberto. Vai nos links daqui para que a página de destino abra no
-   * mesmo ano: sem ele, clicar em "ver mapa completo" depois de escolher 2026
-   * devolveria a mentorada ao ciclo atual.
-   */
-  ciclo?: string;
 };
 
 export function TelaInicial({
@@ -64,80 +58,125 @@ export function TelaInicial({
    */
   seletor?: React.ReactNode;
 }) {
-  const { mentoradaId } = dados;
-  const pendentes = dados.tarefas.filter((t) => !t.feita).length;
-  const comCiclo = dados.ciclo ? `?ciclo=${encodeURIComponent(dados.ciclo)}` : '';
-
   return (
     <div className="space-y-4">
       {/* A frase à esquerda, fora de qualquer caixa, e o resumo à direita.
           O texto não precisa de moldura; os números precisam. */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.85fr)] lg:items-stretch">
-        <div className="flex min-w-0 flex-col justify-center">
-          <h1 className="display text-2xl leading-snug sm:text-3xl">
-            Seja bem-vinda, <em className="italic">{dados.nome}</em>
-          </h1>
-          <p className="mt-3 border-l-2 border-destaque pl-3 text-sm text-texto-suave">
-            Aqui, dinheiro, negócio e líder caminham juntos.
-          </p>
-
-          {/* O período da mentoria, discreto: não é o que ela veio ler, mas é
-              a pergunta que aparece sozinha no meio do ano. */}
-          <PeriodoDoContrato contrato={dados.contrato} />
-        </div>
-
-        <Cartao className="flex flex-col justify-center gap-4">
-          {seletor ? <div className="flex justify-end">{seletor}</div> : null}
-          <ul className="grid w-full gap-5 sm:grid-cols-3">
-            <li>
-              <Medidor
-                preenchido={dados.tutorias.total > 0 ? (dados.tutorias.feitas / dados.tutorias.total) * 100 : 0}
-                dentro={`${dados.tutorias.feitas}/${dados.tutorias.total}`}
-                rotulo="Tutorias do ciclo"
-                legenda={[
-                  `${dados.tutorias.feitas} realizadas`,
-                  `${Math.max(dados.tutorias.total - dados.tutorias.feitas, 0)} a realizar`,
-                ]}
-                href={`/mentoradas/${mentoradaId}/processo${comCiclo}#sessoes`}
-              />
-            </li>
-            <li>
-              <Medidor
-                preenchido={dados.horas.usado}
-                dentro={dados.horas.dentro}
-                rotulo={dados.horas.rotulo}
-                legenda={dados.horas.legenda}
-                href={`/mentoradas/${mentoradaId}/processo${comCiclo}#horas`}
-              />
-            </li>
-            <li>
-              <Medidor
-                preenchido={
-                  dados.tarefas.length > 0
-                    ? ((dados.tarefas.length - pendentes) / dados.tarefas.length) * 100
-                    : 0
-                }
-                dentro={`${dados.tarefas.length - pendentes}/${dados.tarefas.length}`}
-                rotulo="Tarefas da mentoria"
-                legenda={[
-                  `${dados.tarefas.length - pendentes} ${dados.tarefas.length - pendentes === 1 ? 'feita' : 'feitas'}`,
-                  `${pendentes} a fazer`,
-                ]}
-                href="#tarefas"
-              />
-            </li>
-          </ul>
-        </Cartao>
+      <div className={PRIMEIRA_FILEIRA}>
+        <Saudacao nome={dados.nome} contrato={dados.contrato} />
+        <Medidores
+          mentoradaId={dados.mentoradaId}
+          tutorias={dados.tutorias}
+          horas={dados.horas}
+          tarefas={{ total: dados.tarefas.length, feitas: dados.tarefas.filter((t) => t.feita).length }}
+          seletor={seletor}
+        />
       </div>
 
+      <RestoDaTelaInicial
+        mentoradaId={dados.mentoradaId}
+        encontros={dados.encontros}
+        areas={dados.areas}
+        projetos={dados.projetos}
+        tarefasDeExemplo={dados.tarefas}
+        tarefas={tarefas}
+      />
+    </div>
+  );
+}
+
+/**
+ * Os três anéis do topo: tutorias do ciclo, encontros com a Fernanda e
+ * tarefas.
+ *
+ * Peça própria porque é a parte que a área consegue responder depressa, sem
+ * esperar o mapa do negócio, que é a leitura mais cara da tela.
+ */
+export function Medidores({
+  mentoradaId,
+  tutorias,
+  horas,
+  tarefas,
+  seletor,
+}: {
+  mentoradaId: string;
+  tutorias: DadosDaTelaInicial['tutorias'];
+  horas: DadosDaTelaInicial['horas'];
+  /** Quantas tarefas são e quantas já estão feitas. */
+  tarefas: { total: number; feitas: number };
+  seletor?: React.ReactNode;
+}) {
+  const aFazer = Math.max(tarefas.total - tarefas.feitas, 0);
+
+  return (
+    <Cartao className="flex flex-col justify-center gap-4">
+      {seletor ? <div className="flex justify-end">{seletor}</div> : null}
+      <ul className="grid w-full gap-5 sm:grid-cols-3">
+        <li>
+          <Medidor
+            preenchido={tutorias.total > 0 ? (tutorias.feitas / tutorias.total) * 100 : 0}
+            dentro={`${tutorias.feitas}/${tutorias.total}`}
+            rotulo="Tutorias do ciclo"
+            legenda={[
+              `${tutorias.feitas} realizadas`,
+              `${Math.max(tutorias.total - tutorias.feitas, 0)} a realizar`,
+            ]}
+            href={`/mentoradas/${mentoradaId}/processo#sessoes`}
+          />
+        </li>
+        <li>
+          <Medidor
+            preenchido={horas.usado}
+            dentro={horas.dentro}
+            rotulo={horas.rotulo}
+            legenda={horas.legenda}
+            href={`/mentoradas/${mentoradaId}/processo#horas`}
+          />
+        </li>
+        <li>
+          <Medidor
+            preenchido={tarefas.total > 0 ? (tarefas.feitas / tarefas.total) * 100 : 0}
+            dentro={`${tarefas.feitas}/${tarefas.total}`}
+            rotulo="Tarefas da mentoria"
+            legenda={[`${tarefas.feitas} ${tarefas.feitas === 1 ? 'feita' : 'feitas'}`, `${aFazer} a fazer`]}
+            href="#tarefas"
+          />
+        </li>
+      </ul>
+    </Cartao>
+  );
+}
+
+/** O que vem depois do topo: encontros, tarefas, mapa e projetos. */
+export function RestoDaTelaInicial({
+  mentoradaId,
+  encontros,
+  areas,
+  projetos,
+  tarefasDeExemplo,
+  tarefas,
+}: {
+  mentoradaId: string;
+  encontros: DadosDaTelaInicial['encontros'];
+  areas: DadosDaTelaInicial['areas'];
+  projetos: DadosDaTelaInicial['projetos'];
+  /** Só a prévia usa: a lista de verdade vem em `tarefas`. */
+  tarefasDeExemplo?: DadosDaTelaInicial['tarefas'];
+  tarefas?: React.ReactNode;
+}) {
+  const exemplo = tarefasDeExemplo ?? [];
+  const pendentes = exemplo.filter((t) => !t.feita).length;
+
+  return (
+    <>
       <div className="grid gap-4 lg:grid-cols-2">
         <Cartao>
           <Rotulo>Próximos encontros</Rotulo>
-          {dados.encontros.length === 0 ? (
+          {encontros.length === 0 ? (
             <p className="py-4 text-sm text-texto-suave">Nada marcado por enquanto.</p>
           ) : (
             <ul className="divide-y divide-borda/60">
-              {dados.encontros.map((e) => (
+              {encontros.map((e) => (
                 <li key={e.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                   <DiaDoMes data={e.data} />
                   <span className="min-w-0">
@@ -184,7 +223,7 @@ export function TelaInicial({
             <p className="py-4 text-sm text-texto-suave">Nenhuma tarefa pendente.</p>
           ) : (
             <ul className="divide-y divide-borda/60">
-              {dados.tarefas.filter((t) => !t.feita).map((t) => (
+              {exemplo.filter((t) => !t.feita).map((t) => (
                 <li key={t.id} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
                   <span
                     aria-hidden
@@ -211,32 +250,123 @@ export function TelaInicial({
         </Cartao>
       </div>
 
-      {dados.areas.length > 0 ? (
+      {areas.length > 0 ? (
         <Cartao>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <Rotulo>Seu mapa do negócio</Rotulo>
             <Link
-              href={`/mentoradas/${mentoradaId}/mapa${comCiclo}`}
+              href={`/mentoradas/${mentoradaId}/mapa`}
               className="text-xs text-texto-suave underline transition hover:text-marca"
             >
               ver mapa completo
             </Link>
           </div>
 
-          <MapaEmMiniatura areas={dados.areas} href={`/mentoradas/${mentoradaId}/mapa${comCiclo}`} />
+          <MapaEmMiniatura areas={areas} href={`/mentoradas/${mentoradaId}/mapa`} />
         </Cartao>
       ) : null}
 
-      {dados.projetos.length > 0 ? (
+      {projetos.length > 0 ? (
         <Cartao>
           <div className="mb-3">
             <Rotulo>Projetos em andamento</Rotulo>
           </div>
-          <Projetos projetos={dados.projetos} areas={dados.areas} />
+          <Projetos projetos={projetos} areas={areas} />
         </Cartao>
       ) : null}
 
       <Convite hubHref={`/mentoradas/${mentoradaId}/tutorias`} />
+    </>
+  );
+}
+
+/** A fileira de cima: a frase à esquerda, os medidores à direita. */
+export const PRIMEIRA_FILEIRA = 'grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.85fr)] lg:items-stretch';
+
+/**
+ * A saudação: o nome dela, a frase da marca e o período da mentoria.
+ *
+ * É a única parte da tela inicial que não depende do controle — tudo isto já
+ * veio junto com a mentorada. Por isso é peça separada: enquanto o resto
+ * carrega, ela já aparece.
+ */
+export function Saudacao({
+  nome,
+  contrato,
+}: {
+  nome: string;
+  contrato: DadosDaTelaInicial['contrato'];
+}) {
+  return (
+    <div className="flex min-w-0 flex-col justify-center">
+      <h1 className="display text-2xl leading-snug sm:text-3xl">
+        Seja bem-vinda, <em className="italic">{nome}</em>
+      </h1>
+      <p className="mt-3 border-l-2 border-destaque pl-3 text-sm text-texto-suave">
+        Aqui, dinheiro, negócio e líder caminham juntos.
+      </p>
+
+      {/* O período da mentoria, discreto: não é o que ela veio ler, mas é
+          a pergunta que aparece sozinha no meio do ano. */}
+      <PeriodoDoContrato contrato={contrato} />
+    </div>
+  );
+}
+
+/** O cinza das peças que ainda não chegaram. */
+const VAZIO = 'animate-pulse rounded-lg bg-superficie-2/70';
+
+/**
+ * Os medidores enquanto o controle responde.
+ *
+ * Tem a forma dos anéis de verdade. Antes a tela inteira era um retângulo
+ * cinza, e aquilo não parecia espera: parecia defeito.
+ */
+export function MedidoresCarregando() {
+  return (
+    // `Cartao` não repassa atributos soltos, então quem avisa a espera aqui é
+    // o texto escondido lá embaixo, e não um aria-busy que se perderia.
+    <Cartao className="flex flex-col justify-center gap-4">
+      <ul className="grid w-full gap-5 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className="flex items-center gap-3">
+            <span aria-hidden className="size-[5rem] shrink-0 animate-pulse rounded-full bg-superficie-2/70" />
+            <span className="block min-w-0 flex-1 space-y-2">
+              <span aria-hidden className={`block h-3 w-full ${VAZIO}`} />
+              <span aria-hidden className={`block h-2.5 w-4/5 ${VAZIO}`} />
+              <span aria-hidden className={`block h-2.5 w-3/5 ${VAZIO}`} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <span className="sr-only">Carregando os seus números…</span>
+    </Cartao>
+  );
+}
+
+/** Os cartões de baixo enquanto o controle responde. */
+export function RestoCarregando() {
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <div className="grid gap-4 lg:grid-cols-2">
+        {['Próximos encontros', 'Suas tarefas'].map((titulo) => (
+          <Cartao key={titulo}>
+            <Rotulo>{titulo}</Rotulo>
+            <ul className="mt-3 space-y-3">
+              {[0, 1, 2].map((i) => (
+                <li key={i} aria-hidden className={`h-11 ${VAZIO}`} />
+              ))}
+            </ul>
+          </Cartao>
+        ))}
+      </div>
+
+      <Cartao>
+        <Rotulo>Seu mapa do negócio</Rotulo>
+        <div aria-hidden className={`mt-3 h-40 ${VAZIO}`} />
+      </Cartao>
+
+      <span className="sr-only">Carregando o seu resumo…</span>
     </div>
   );
 }

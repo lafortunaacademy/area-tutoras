@@ -21,7 +21,6 @@ import {
   cicloEscolhido,
   tutorasDoProjeto,
 } from '../secoes';
-import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { noAno } from '@/lib/ano';
 
 export const dynamic = 'force-dynamic';
@@ -37,10 +36,11 @@ export default async function MapaPage({
   searchParams,
 }: {
   params: Promise<{ mentoradaId: string }>;
-  searchParams: Promise<{ ano?: string; ciclo?: string }>;
+  /** `ano` é dos botões dos Resultados, o recorte de ano que sobrou nesta página. */
+  searchParams: Promise<{ ano?: string }>;
 }) {
   const { mentoradaId } = await params;
-  const { ano: anoPedido, ciclo: cicloPedido } = await searchParams;
+  const { ano: anoPedido } = await searchParams;
   const visitante = await exigirAcessoAMentorada(mentoradaId);
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
@@ -52,7 +52,7 @@ export default async function MapaPage({
     ciclos(mentorada),
   ]);
 
-  const ciclo = cicloEscolhido(osCiclos.todos, osCiclos.dela, cicloPedido);
+  const ciclo = cicloEscolhido(osCiclos.todos, osCiclos.dela);
   const ano = osCiclos.ano(ciclo);
 
   const sessoes = dados?.sessoes ?? [];
@@ -78,32 +78,24 @@ export default async function MapaPage({
           Cada área com o status de agora, o que está sendo trabalhado e o que ainda é um gargalo. Toque em
           ver detalhes.
         </p>
-
-        {/* O mesmo botão da tela inicial: a escolha de ano é uma só na área. */}
-        <div className="mt-4">
-          <SeletorDeAno
-            anos={osCiclos.todos}
-            selecionado={ciclo}
-            caminho={`/mentoradas/${mentorada.id}/mapa`}
-            parametro="ciclo"
-            rotulo={osCiclos.rotulo}
-            mesmoComUm
-          />
-        </div>
       </div>
 
-      <Bloco icone={MapaIcone} titulo="Mapa da mentorada">
-        {areas instanceof Error ? (
-          <AvisoNotion erro={areas} detalhar={visitante.admin} />
-        ) : (
-          <MapaDoNegocio areas={areas} projetos={projetosPorArea(areas, projetos)} />
-        )}
-      </Bloco>
+      <div id="mapa" className="scroll-mt-6">
+        <Bloco icone={MapaIcone} titulo="Mapa da mentorada">
+          {areas instanceof Error ? (
+            <AvisoNotion erro={areas} detalhar={visitante.admin} />
+          ) : (
+            <MapaDoNegocio areas={areas} projetos={projetosPorArea(areas, projetos)} />
+          )}
+        </Bloco>
+      </div>
 
       {naTela.length > 0 ? (
-        <Bloco icone={MapaIcone} titulo="Projetos que saíram do mapa">
-          <Projetos projetos={naTela} areas={areas instanceof Error ? [] : areas} />
-        </Bloco>
+        <div id="projetos" className="scroll-mt-6">
+          <Bloco icone={MapaIcone} titulo="Projetos que saíram do mapa">
+            <Projetos projetos={naTela} areas={areas instanceof Error ? [] : areas} />
+          </Bloco>
+        </div>
       ) : null}
 
       {/* Depois do retrato de hoje, o que ela quer construir, o que já
@@ -117,9 +109,11 @@ export default async function MapaPage({
 
       {/* A base inteira das tarefas mora aqui; na tela inicial fica só o que
           falta fazer. */}
-      <Suspense fallback={<Carregando icone={ListChecks} titulo="Tarefas da mentoria" altura="h-48" />}>
-        <SecaoTarefas mentoradaId={mentorada.id} ano={ano} />
-      </Suspense>
+      <div id="tarefas" className="scroll-mt-6">
+        <Suspense fallback={<Carregando icone={ListChecks} titulo="Tarefas da mentoria" altura="h-48" />}>
+          <SecaoTarefas mentoradaId={mentorada.id} ano={ano} />
+        </Suspense>
+      </div>
 
       <Suspense fallback={<Carregando icone={Flag} titulo="Marcos & Conquistas" altura="h-48" />}>
         <SecaoDashboard mentoradaId={mentorada.id} anoPedido={anoPedido ?? (ano ? String(ano) : undefined)} />

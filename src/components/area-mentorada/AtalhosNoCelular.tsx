@@ -2,8 +2,8 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
-import type { SecaoMenu } from '@/components/MenuMentoradas';
+import { usePathname } from 'next/navigation';
+import type { SecaoMenu } from '@/lib/secoesDaArea';
 import { rolarAte } from '@/lib/ancora';
 
 /**
@@ -14,7 +14,6 @@ import { rolarAte } from '@/lib/ancora';
  */
 export function AtalhosNoCelular({ base, secoes }: { base: string; secoes: SecaoMenu[] }) {
   const caminho = usePathname();
-  const ciclo = useSearchParams().get('ciclo');
   useAncoraDaPagina();
 
   // Só dentro da área de uma mentorada: é lá que estas seções existem.
@@ -22,9 +21,17 @@ export function AtalhosNoCelular({ base, secoes }: { base: string; secoes: Secao
   if (!dentro) return null;
 
   const raiz = `${base}/${caminho.slice(base.length + 1).split('/')[0]}`;
-  const itens = secoes.flatMap((s) => [s, ...(s.filhos ?? [])]);
-  // Mesma regra do menu de cima: o ano escolhido vai junto para a próxima página.
-  const comCiclo = ciclo ? `?ciclo=${encodeURIComponent(ciclo)}` : '';
+  // Os blocos de dentro só entram na faixa quando a seção deles está aberta:
+  // as quatro abertas de uma vez seriam trinta atalhos numa tira só.
+  const aberta = (s: SecaoMenu) => (s.rota ? caminho.startsWith(`${raiz}/${s.rota}`) : caminho === raiz);
+  // Só os blocos que são âncora na própria página. Os nomes das tutoras, que
+  // levam pergunta no endereço, ficam de fora: no celular o mosaico delas já
+  // está logo abaixo, e onze nomes na tira seriam onze atalhos para a tela que
+  // a pessoa já está vendo.
+  const itens = secoes.flatMap((s) => [
+    s,
+    ...(aberta(s) ? (s.filhos ?? []).filter((f) => !f.busca) : []),
+  ]);
 
   return (
     <nav
@@ -32,7 +39,7 @@ export function AtalhosNoCelular({ base, secoes }: { base: string; secoes: Secao
       className="-mx-4 mb-6 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 lg:hidden"
     >
       {itens.map((s) => {
-        const href = `${raiz}${s.rota ? `/${s.rota}` : ''}${comCiclo}${s.ancora ? `#${s.ancora}` : ''}`;
+        const href = `${raiz}${s.rota ? `/${s.rota}` : ''}${s.busca ? `?${s.busca}` : ''}${s.ancora ? `#${s.ancora}` : ''}`;
         const aqui = s.rota ? caminho.startsWith(`${raiz}/${s.rota}`) : caminho === raiz;
 
         return (
@@ -41,9 +48,9 @@ export function AtalhosNoCelular({ base, secoes }: { base: string; secoes: Secao
             href={href}
             // Seção da própria página: rola até ela em vez de navegar.
             onClick={(e) => {
-              if (!s.rota && s.ancora && caminho === raiz && rolarAte(s.ancora)) e.preventDefault();
+              if (!s.busca && s.ancora && rolarAte(s.ancora)) e.preventDefault();
             }}
-            aria-current={aqui && s.rota ? 'page' : undefined}
+            aria-current={aqui && s.rota && !s.ancora ? 'page' : undefined}
             className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs whitespace-nowrap transition ${
               aqui && s.rota
                 ? 'border-marca bg-marca font-medium text-marca-contraste'

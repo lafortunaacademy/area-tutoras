@@ -99,11 +99,10 @@ export default function PreviaDoMapa() {
         mentoradaId="exemplo"
         seletorDeAno={
           <SeletorDeAno
-            anos={['2024', '2025', '2026']}
+            anos={['2026', '2025', '2024']}
             selecionado={RESULTADOS.ano}
             caminho="/previa/mapa"
             ancora="faturamento"
-            mesmoComUm
           />
         }
       />

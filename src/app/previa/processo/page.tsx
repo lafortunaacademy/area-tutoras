@@ -34,16 +34,7 @@ export default function PreviaDoProcesso() {
           icone={CircleDot}
           titulo="Progresso da mentoria"
           descricao="Tudo o que já foi realizado no seu processo de mentoria e o que está por vir."
-          acao={
-            <SeletorDeAno
-              anos={['Ciclo 1', 'Ciclo 2']}
-              selecionado="Ciclo 2"
-              caminho="/previa/processo"
-              parametro="ciclo"
-              ancora="progresso"
-              mesmoComUm
-            />
-          }
+          acao={<span className="text-xs whitespace-nowrap text-texto-suave">2026</span>}
         >
           {/* O que já aconteceu é um número, não uma rosca: a rosca por tutora
               repetia o que as barras ao lado já contam, e ainda somava o
@@ -76,8 +67,16 @@ export default function PreviaDoProcesso() {
         <Bloco
           icone={Video}
           titulo="Sessões e tutorias"
-          descricao="As sessões do ciclo, separadas entre quem conduz."
-          acao={<span className="text-xs whitespace-nowrap text-texto-suave">Ciclo 2</span>}
+          descricao="Todas as suas sessões, separadas entre quem conduz."
+          // O único recorte de ano que sobrou na área: aqui ela olha para trás.
+          acao={
+            <SeletorDeAno
+              anos={['2026', '2025']}
+              selecionado="2026"
+              caminho="/previa/processo"
+              ancora="sessoes"
+            />
+          }
         >
           <SessoesEmAbas mentoradaId="exemplo" sessoes={SESSOES} dona="Fernanda" />
         </Bloco>

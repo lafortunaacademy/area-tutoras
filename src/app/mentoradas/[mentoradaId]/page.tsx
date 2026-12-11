@@ -1,14 +1,17 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
-import {
-  ArrowLeft,
-  CircleDot,
-} from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
 import { iniciais } from '@/lib/iniciais';
 
-import { Carregando, SecaoInicio } from './secoes';
+import {
+  MedidoresCarregando,
+  PRIMEIRA_FILEIRA,
+  RestoCarregando,
+  Saudacao,
+} from '@/components/area-mentorada/inicio/TelaInicial';
+import { SecaoMedidores, SecaoResumo } from './secoes';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,13 +30,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function AreaDaMentoradaPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ mentoradaId: string }>;
-  searchParams: Promise<{ ciclo?: string }>;
 }) {
   const { mentoradaId } = await params;
-  const { ciclo: cicloPedido } = await searchParams;
   await exigirAcessoAMentorada(mentoradaId);
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
@@ -78,9 +78,26 @@ export default async function AreaDaMentoradaPage({
       </div>
 
 
-      <Suspense fallback={<Carregando icone={CircleDot} titulo="Seu resumo" altura="h-96" />}>
-        <SecaoInicio mentorada={mentorada} cicloPedido={cicloPedido} />
-      </Suspense>
+      {/* A tela chega em três tempos. A saudação já está pronta aqui, sem
+          pedir nada ao controle. Os medidores vêm logo atrás, com as leituras
+          rápidas. O resto, que depende do mapa do negócio, entra por último —
+          no lugar dele fica o desenho do bloco, não um vazio que parece
+          defeito. */}
+      <div className="space-y-4">
+        <div className={PRIMEIRA_FILEIRA}>
+          <Saudacao
+            nome={mentorada.nome.split(' ')[0]}
+            contrato={{ inicio: mentorada.contratoInicio, fim: mentorada.contratoFim }}
+          />
+          <Suspense fallback={<MedidoresCarregando />}>
+            <SecaoMedidores mentorada={mentorada} />
+          </Suspense>
+        </div>
+
+        <Suspense fallback={<RestoCarregando />}>
+          <SecaoResumo mentorada={mentorada} />
+        </Suspense>
+      </div>
     </div>
   );
 }
