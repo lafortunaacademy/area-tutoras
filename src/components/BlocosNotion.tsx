@@ -69,7 +69,7 @@ function Bloco({
         <div className="flex gap-2.5">
           <span aria-hidden className="mt-2 h-1 w-1 shrink-0 rounded-full bg-texto-suave" />
           <div className="min-w-0 flex-1">
-            <span>{bloco.texto}</span>
+            <span className="whitespace-pre-line">{bloco.texto}</span>
             {filhos}
           </div>
         </div>
@@ -82,7 +82,7 @@ function Bloco({
             •
           </span>
           <div className="min-w-0 flex-1">
-            <span>{bloco.texto}</span>
+            <span className="whitespace-pre-line">{bloco.texto}</span>
             {filhos}
           </div>
         </div>
@@ -102,7 +102,7 @@ function Bloco({
             {bloco.marcado ? '✓' : ''}
           </span>
           <div className="min-w-0 flex-1">
-            <span className={bloco.marcado ? 'text-texto-suave line-through' : ''}>
+            <span className={`whitespace-pre-line ${bloco.marcado ? 'text-texto-suave line-through' : ''}`}>
               {bloco.texto}
             </span>
             {filhos}
@@ -112,7 +112,7 @@ function Bloco({
 
     case 'quote':
       return (
-        <blockquote className="border-l-2 border-marca pl-4 text-texto-suave">
+        <blockquote className="whitespace-pre-line border-l-2 border-marca pl-4 text-texto-suave">
           {bloco.texto}
           {filhos}
         </blockquote>
@@ -237,7 +237,7 @@ function Bloco({
     default:
       return bloco.texto ? (
         <div>
-          <p>{bloco.texto}</p>
+          <p className="whitespace-pre-line">{bloco.texto}</p>
           {filhos}
         </div>
       ) : (
