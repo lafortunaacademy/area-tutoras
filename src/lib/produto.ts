@@ -17,12 +17,18 @@
  */
 export type Produto = 'partner' | 'ppfd' | 'outro';
 
-export function produtoDaCliente(mentoria: string): Produto {
-  const texto = (mentoria ?? '').toLowerCase();
+export function produtoDaCliente(nome: string): Produto {
+  const texto = (nome ?? '').toLowerCase();
 
+  // Vale a palavra, não a edição. Em "Produtos La Fortuna" o mesmo produto
+  // aparece como "My Partner 2023", "My Partner Sprint | 2026", "My Partner
+  // Advisor 2027", "My Partner HUB 2027"; e a outra como "Pronta Para Fazer
+  // Dinheiro | 2026", "Pronta Pra Fazer Dinheiro" e "Pronta 2026/2027". Casar
+  // o nome inteiro deixaria metade de fora, então basta "pronta".
+  //
   // Com as duas ao mesmo tempo vale a My Partner, como já valia no preço da
-  // sessão e na cor da capa. Qualquer versão conta: 1.0, 2.0, Sprint.
+  // sessão e na cor da capa.
   if (texto.includes('my partner')) return 'partner';
-  if (texto.includes('pronta para fazer dinheiro')) return 'ppfd';
+  if (texto.includes('pronta')) return 'ppfd';
   return 'outro';
 }

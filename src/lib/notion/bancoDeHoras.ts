@@ -5,7 +5,8 @@ import { MENTORADA, TUTORIA_REALIZADA } from './config';
 import { numero } from './props';
 import { sessoesPorCiclo, type SessaoDaLista } from './sessoesDaMentorada';
 import { nomeCompletoDaArea } from '@/lib/coresDasAreas';
-import { produtoDaCliente, type Produto } from '@/lib/produto';
+import { type Produto } from '@/lib/produto';
+import { produtoDaMentorada } from './produtoDaCliente';
 
 /**
  * O banco de horas com a Fernanda.
@@ -195,9 +196,10 @@ function anoDoCiclo(sessoes: { data: string | null }[]): number {
 }
 
 export async function bancoDeHoras(mentorada: Mentorada, cicloPedido?: string): Promise<BancoDeHoras> {
-  const [dados, total] = await Promise.all([
+  const [dados, total, produto] = await Promise.all([
     sessoesPorCiclo(mentorada).catch(() => null),
     totalDaMentorada(mentorada.id),
+    produtoDaMentorada(mentorada.mentoria, mentorada.produtoIds).catch(() => 'outro' as const),
   ]);
 
   // O banco é do ciclo, não da vida inteira: somar todos os ciclos contra um
@@ -233,7 +235,6 @@ export async function bancoDeHoras(mentorada: Mentorada, cicloPedido?: string): 
   // A Pronta Para Fazer Dinheiro não tem banco de horas em ano nenhum: ali o
   // combinado sempre foi a quantidade de sessões com a Fernanda. Nos outros
   // produtos continua valendo a régua do ano do ciclo.
-  const produto = produtoDaCliente(mentorada.mentoria);
   const modo = produto === 'ppfd' || anoDoCiclo(encontros) < ANO_DAS_HORAS ? 'quantidade' : 'horas';
 
   return {

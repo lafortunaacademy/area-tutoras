@@ -21,6 +21,8 @@ export type Mentorada = {
   id: string;
   nome: string;
   mentoria: string;
+  /** IDs do produto na relação "Produto". Vazio enquanto ninguém ligar. */
+  produtoIds: string[];
   status: string;
   /** "Situação " da cliente (Fluindo, Atenção…) e a cor da opção no Notion. */
   situacao: string;
@@ -39,6 +41,9 @@ function paraMentorada(page: NotionPage): Mentorada {
     id: page.id,
     nome: texto(page, MENTORADA.nome) || titulo(page),
     mentoria: texto(page, MENTORADA.mentoria),
+    produtoIds:
+      (page.properties?.[MENTORADA.produto] as { relation?: { id: string }[] } | undefined)?.relation?.map((r) => r.id) ??
+      [],
     status: texto(page, MENTORADA.status),
     situacao: texto(page, MENTORADA.situacao),
     corSituacao: corDaOpcao(page, MENTORADA.situacao),
