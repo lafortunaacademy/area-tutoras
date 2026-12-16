@@ -5,6 +5,8 @@ import { MENTORADA, TUTORIA_REALIZADA } from './config';
 import { numero } from './props';
 import { sessoesPorCiclo, type SessaoDaLista } from './sessoesDaMentorada';
 import { nomeCompletoDaArea } from '@/lib/coresDasAreas';
+import { type Produto } from '@/lib/produto';
+import { produtoDaMentorada } from './produtoDaCliente';
 
 /**
  * O banco de horas com a Fernanda.
@@ -77,8 +79,15 @@ export type Cota = {
 };
 
 export type BancoDeHoras = {
-  /** 'horas' de 2027 em diante; 'quantidade' nos ciclos anteriores. */
+  /**
+   * 'horas' de 2027 em diante; 'quantidade' nos ciclos anteriores.
+   *
+   * Na Pronta Para Fazer Dinheiro é sempre 'quantidade', em qualquer ano: lá
+   * nunca houve banco de horas.
+   */
   modo: 'horas' | 'quantidade';
+  /** Em que produto a cliente está: é ele que escolhe a régua. */
+  produto: Produto;
   /** O ciclo lido, e todos os que a mentorada tem. */
   ciclo: string;
   ciclos: string[];
@@ -187,9 +196,10 @@ function anoDoCiclo(sessoes: { data: string | null }[]): number {
 }
 
 export async function bancoDeHoras(mentorada: Mentorada, cicloPedido?: string): Promise<BancoDeHoras> {
-  const [dados, total] = await Promise.all([
+  const [dados, total, produto] = await Promise.all([
     sessoesPorCiclo(mentorada).catch(() => null),
     totalDaMentorada(mentorada.id),
+    produtoDaMentorada(mentorada.mentoria, mentorada.produtoIds).catch(() => 'outro' as const),
   ]);
 
   // O banco é do ciclo, não da vida inteira: somar todos os ciclos contra um
@@ -222,10 +232,14 @@ export async function bancoDeHoras(mentorada: Mentorada, cicloPedido?: string): 
   const doBanco = encontros.filter((e) => !e.ehSos);
   const usadas = doBanco.filter((e) => e.realizado).reduce((t, e) => t + (e.realizadas ?? 0), 0);
   const agendadas = doBanco.filter((e) => !e.realizado).reduce((t, e) => t + e.previstas, 0);
-  const modo = anoDoCiclo(encontros) >= ANO_DAS_HORAS ? 'horas' : 'quantidade';
+  // A Pronta Para Fazer Dinheiro não tem banco de horas em ano nenhum: ali o
+  // combinado sempre foi a quantidade de sessões com a Fernanda. Nos outros
+  // produtos continua valendo a régua do ano do ciclo.
+  const modo = produto === 'ppfd' || anoDoCiclo(encontros) < ANO_DAS_HORAS ? 'quantidade' : 'horas';
 
   return {
     modo,
+    produto,
     ciclo,
     ciclos,
     total,
@@ -233,9 +247,37 @@ export async function bancoDeHoras(mentorada: Mentorada, cicloPedido?: string): 
     agendadas,
     livres: Math.max(total - usadas - agendadas, 0),
     sosUsados: encontros.filter((e) => e.ehSos && e.realizado).length,
-    cotas: modo === 'quantidade' ? cotasDoCiclo(encontros) : [],
+    cotas: modo !== 'quantidade' ? [] : produto === 'ppfd' ? cotasDoQueExiste(doBanco) : cotasDoCiclo(encontros),
     encontros,
   };
+}
+
+/**
+ * As cotas da Pronta Para Fazer Dinheiro: saem do que existe no ciclo.
+ *
+ * Aqui não há uma tabela de combinado como a do ano antigo, então o total de
+ * cada tipo é quantas sessões daquele tipo o controle tem no ciclo. A conta
+ * responde "quantas já aconteceram, de quantas estão previstas", sem afirmar
+ * um número que ninguém combinou.
+ *
+ * A call SOS não entra, pela mesma razão de sempre: já aparece à parte.
+ */
+function cotasDoQueExiste(encontros: EncontroAdvisor[]): Cota[] {
+  const tipos: string[] = [];
+  for (const e of encontros) {
+    const tipo = e.tipo.trim() || 'Sessão';
+    if (!tipos.includes(tipo)) tipos.push(tipo);
+  }
+
+  return tipos.map((tipo) => {
+    const deste = encontros.filter((e) => (e.tipo.trim() || 'Sessão') === tipo);
+    return {
+      tipo,
+      total: deste.length,
+      realizados: deste.filter((e) => e.realizado).length,
+      marcados: deste.filter((e) => !e.realizado).length,
+    };
+  });
 }
 
 /** As cotas do ano antigo, com o que já foi feito e o que está marcado. */

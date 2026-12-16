@@ -71,6 +71,12 @@ export const MENTORADA = {
   /** Fluindo, Atenção, Em crise… Com espaço no fim, sim. */
   situacao: 'Situação ',
   mentoria: 'Mentoria',
+  /**
+   * Relação para "Produtos La Fortuna": o produto que a cliente comprou, com a
+   * edição ("My Partner 2025", "Pronta 2026/2027"). É a fonte certa do produto.
+   * Enquanto estiver vazia, quem responde é `mentoria`.
+   */
+  produto: 'Produto',
   /** Horas do ano com a Fernanda. Vazio quer dizer o padrão combinado. */
   bancoDeHoras: 'Banco de horas',
   /** Começo e fim da mentoria, num período só. Vazio não aparece na tela. */

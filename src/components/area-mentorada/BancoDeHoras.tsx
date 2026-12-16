@@ -85,7 +85,8 @@ function PorHoras({ banco }: { banco: Banco }) {
 }
 
 /**
- * O combinado antigo, até 2026: um número de encontros de cada tipo no ano.
+ * O combinado por quantidade: até 2026 na My Partner, sempre na Pronta Para
+ * Fazer Dinheiro.
  *
  * Aqui o relógio não conta, então não há rosca nem saldo de horas. Cada tipo
  * tem a sua barra, com o que já aconteceu em cheio e o que está marcado em tom
@@ -96,7 +97,9 @@ function PorQuantidade({ banco }: { banco: Banco }) {
   return (
     <div>
       <p className="text-sm text-texto-suave">
-        Neste ciclo o combinado era por quantidade de encontros, não por horas.
+        {banco.produto === 'ppfd'
+          ? 'Aqui o combinado é por quantidade de sessões com a Fernanda, não por horas.'
+          : 'Neste ciclo o combinado era por quantidade de encontros, não por horas.'}
       </p>
 
       <ul className="mt-4 space-y-4">

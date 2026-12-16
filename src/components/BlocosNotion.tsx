@@ -69,7 +69,7 @@ function Bloco({
         <div className="flex gap-2.5">
           <span aria-hidden className="mt-2 h-1 w-1 shrink-0 rounded-full bg-texto-suave" />
           <div className="min-w-0 flex-1">
-            <span>{bloco.texto}</span>
+            <span className="whitespace-pre-line">{bloco.texto}</span>
             {filhos}
           </div>
         </div>
@@ -82,7 +82,7 @@ function Bloco({
             •
           </span>
           <div className="min-w-0 flex-1">
-            <span>{bloco.texto}</span>
+            <span className="whitespace-pre-line">{bloco.texto}</span>
             {filhos}
           </div>
         </div>
@@ -102,7 +102,7 @@ function Bloco({
             {bloco.marcado ? '✓' : ''}
           </span>
           <div className="min-w-0 flex-1">
-            <span className={bloco.marcado ? 'text-texto-suave line-through' : ''}>
+            <span className={`whitespace-pre-line ${bloco.marcado ? 'text-texto-suave line-through' : ''}`}>
               {bloco.texto}
             </span>
             {filhos}
@@ -112,7 +112,7 @@ function Bloco({
 
     case 'quote':
       return (
-        <blockquote className="border-l-2 border-marca pl-4 text-texto-suave">
+        <blockquote className="whitespace-pre-line border-l-2 border-marca pl-4 text-texto-suave">
           {bloco.texto}
           {filhos}
         </blockquote>
@@ -187,8 +187,9 @@ function Bloco({
           target="_blank"
           rel="noreferrer"
           className="text-marca underline underline-offset-2"
+          title={bloco.url}
         >
-          {bloco.legenda || bloco.texto || bloco.url}
+          {bloco.legenda || bloco.texto || rotuloDeLink(bloco.url)}
         </a>
       ) : null;
 
@@ -237,7 +238,7 @@ function Bloco({
     default:
       return bloco.texto ? (
         <div>
-          <p>{bloco.texto}</p>
+          <p className="whitespace-pre-line">{bloco.texto}</p>
           {filhos}
         </div>
       ) : (
@@ -253,6 +254,39 @@ function Marca({ sim }: { sim: boolean }) {
   ) : (
     <X aria-label="não" size={16} className="mx-auto text-parado" />
   );
+}
+
+/**
+ * O que se lê no lugar de um endereço: o nome do arquivo, ou o site.
+ *
+ * O arquivo que a tutora envia volta do controle como um endereço assinado, com
+ * a assinatura inteira no meio: oito linhas de letra miúda que ninguém lê e que
+ * empurram o resto do quadro. O nome do arquivo está lá dentro, antes da
+ * interrogação, e é a única parte que diz alguma coisa.
+ *
+ * Quando não há arquivo (um link do Drive, do Canva, do YouTube), o fim do
+ * endereço é um código, não um nome: aí vale mais o site, que ao menos diz de
+ * onde é. O endereço inteiro continua no `title` e no próprio link.
+ */
+export function rotuloDeLink(url: string): string {
+  let endereco: URL;
+  try {
+    endereco = new URL(url);
+  } catch {
+    return encurtar(url);
+  }
+
+  const fim = decodeURIComponent(endereco.pathname.split('/').filter(Boolean).pop() ?? '');
+  // Só conta como nome de arquivo o que termina em extensão de verdade.
+  if (/\.[a-z0-9]{2,5}$/i.test(fim)) return encurtar(fim);
+
+  return endereco.hostname.replace(/^www\./, '');
+}
+
+/** Nome comprido não vira parágrafo: corta no meio e marca o corte. */
+function encurtar(texto: string, limite = 48): string {
+  if (texto.length <= limite) return texto;
+  return `${texto.slice(0, limite - 12)}…${texto.slice(-10)}`;
 }
 
 /** Tem algo para mostrar (texto, arquivo/imagem) em si ou em algum filho? */
