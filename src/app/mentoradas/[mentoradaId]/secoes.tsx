@@ -65,9 +65,10 @@ const somar = (fatias: { total: number }[]) => fatias.reduce((n, f) => n + f.tot
 /**
  * O medidor dos encontros com a Fernanda, na tela inicial.
  *
- * Ele conta duas coisas diferentes conforme o ciclo: horas de 2027 em diante,
- * encontros nos ciclos anteriores. Escrever "horas" num ciclo de quantidade
- * seria inventar um combinado que a mentorada nunca teve.
+ * Ele conta duas coisas diferentes conforme o produto e o ciclo: horas na My
+ * Partner de 2027 em diante, quantidade na Pronta Para Fazer Dinheiro e nos
+ * ciclos anteriores. Escrever "horas" onde o combinado é por quantidade seria
+ * inventar um combinado que a mentorada nunca teve.
  */
 function medidorDaFernanda(banco: Banco | null) {
   if (!banco) {
@@ -78,7 +79,7 @@ function medidorDaFernanda(banco: Banco | null) {
     const total = banco.cotas.reduce((n, c) => n + c.total, 0);
     const feitos = banco.cotas.reduce((n, c) => n + c.realizados, 0);
     return {
-      rotulo: 'Encontros com a Fernanda',
+      rotulo: banco.produto === 'ppfd' ? 'Sessões com a Fernanda' : 'Encontros com a Fernanda',
       dentro: `${feitos}/${total}`,
       usado: total > 0 ? (feitos / total) * 100 : 0,
       legenda: [`${feitos} realizados`, `${Math.max(total - feitos, 0)} a realizar`] as [string, string],
@@ -404,11 +405,16 @@ export async function SecaoBancoDeHoras({ mentorada }: { mentorada: Mentorada })
   // O título segue a régua do ciclo: num ciclo antigo não havia banco de horas
   // nenhum, e chamar aquilo de banco seria descrever errado o que está na tela.
   const porHoras = banco?.modo !== 'quantidade';
+  const titulo = porHoras
+    ? 'Banco de horas com a Fernanda'
+    : banco?.produto === 'ppfd'
+      ? 'Sessões com a Fernanda'
+      : 'Encontros com a Fernanda';
 
   return (
     <Bloco
       icone={Clock}
-      titulo={porHoras ? 'Banco de horas com a Fernanda' : 'Encontros com a Fernanda'}
+      titulo={titulo}
       descricao={
         porHoras
           ? 'Os encontros do ano com ela: o que já foi usado, o que está reservado e o que sobra.'

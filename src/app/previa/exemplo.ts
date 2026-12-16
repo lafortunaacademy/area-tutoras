@@ -244,6 +244,8 @@ function enc(id: string, nome: string, data: string, previstas: number, realizad
 
 export const BANCO = {
   modo: 'horas' as const,
+  // A prévia mostra uma cliente My Partner, que é quem tem banco de horas.
+  produto: 'partner' as const,
   ciclo: 'Ciclo 2',
   ciclos: ['Ciclo 2', 'Ciclo 1'],
   cotas: [],
