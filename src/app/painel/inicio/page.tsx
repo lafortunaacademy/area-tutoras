@@ -54,8 +54,17 @@ export default async function InicioPage({
   const doAno = sessoes.filter((s) => s.data?.startsWith(ano));
   const meses = porMes(doAno);
   const mentorias = mentoriasDe(doAno);
-  const comValor = doAno.some((s) => s.valor !== null);
-  const total = comValor ? doAno.reduce((soma, s) => soma + (s.valor ?? 0), 0) : null;
+
+  /**
+   * "Recebido" é dinheiro que caiu na conta, não sessão dada: a tutora recebe as
+   * sessões de um mês no mês seguinte. Então o ano de recebimento vai de
+   * dezembro do ano anterior a novembro deste — as sessões de dezembro entram no
+   * ano que vem. O gráfico continua pelo mês em que a sessão foi realizada.
+   */
+  const recebidasNoAno = sessoes.filter((s) => s.data && mesSeguinte(s.data.slice(0, 7)).startsWith(ano));
+  const comValor = recebidasNoAno.some((s) => s.valor !== null);
+  const total = comValor ? recebidasNoAno.reduce((soma, s) => soma + (s.valor ?? 0), 0) : null;
+  const janelaDoRecebido = `sessões de ${rotuloCurtoDoMes(`${Number(ano) - 1}-12`)} a ${rotuloCurtoDoMes(`${ano}-11`)}`;
 
   const agora = new Date().toISOString().slice(0, 7);
   const esteMes = meses.find((m) => m.chave === agora);
@@ -196,7 +205,7 @@ export default async function InicioPage({
         {tutoraId === null ? (
           <Numero rotulo="Tutoras atendendo" valor={String(porTutora.length)} nota={`com tutoria em ${ano}`} />
         ) : null}
-        {total !== null ? <Numero rotulo={`Recebido em ${ano}`} valor={emReais(total)} /> : null}
+        {total !== null ? <Numero rotulo={`Recebido em ${ano}`} valor={emReais(total)} nota={janelaDoRecebido} /> : null}
         {aReceber ? <Numero rotulo={`A receber em ${mesQueVem}`} valor={aReceber} nota="das sessões deste mês" /> : null}
 
         {porProduto.length > 0 ? (
