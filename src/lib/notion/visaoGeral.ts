@@ -9,6 +9,7 @@ import { cicloMaisRecente } from './sessoesDaMentorada';
 import { mentoradasDoModeloNovo } from './modelo';
 import { sessoesPorCiclo } from './sessoesDaMentorada';
 import { tarefasDaMentorada } from './tarefas';
+import { hojeEmSaoPaulo } from '@/lib/hoje';
 
 /**
  * A Visão geral da área das mentoradas: quem precisa agendar sessão e em que
@@ -237,10 +238,6 @@ function pesoDaSituacao(situacao: string): number {
   if (s.includes('atencao')) return 1;
   if (s.includes('fluindo')) return 2;
   return 3;
-}
-
-function hojeEmSaoPaulo(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 }
 
 function diasEntre(de: string, ate: string): number {

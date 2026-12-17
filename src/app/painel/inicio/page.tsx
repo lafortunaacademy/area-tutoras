@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { exigirSessao } from '@/lib/session';
 import { SEM_MENTORIA, mesSeguinte, emReais, perfilDaTutora, mentoriasDe, porMes, sessoesDaTutora } from '@/lib/notion/tutora';
 import { proximasDaTutora, temUsuarioNoNotion } from '@/lib/notion/tutorias';
+import { hojeEmSaoPaulo } from '@/lib/hoje';
 import { carteiraDaTutora, normalizarId } from '@/lib/notion/carteira';
 import { tutorasDoHub } from '@/lib/notion/hub';
 import { AvisoNotion } from '@/components/AvisoNotion';
@@ -113,13 +114,19 @@ export default async function InicioPage({
   const nomes = new Map(mentoradas.map((m) => [normalizarId(m.id), m]));
   // Sessão sem mentorada não é tutoria de ninguém (as da própria Fernanda, por
   // exemplo): fica de fora da agenda da tutora.
-  const agenda = proximas
+  const comMentorada = proximas
     .filter((t) => t.mentoradaIds.length > 0)
-    .slice(0, 6)
     .map((t) => {
       const dela = t.mentoradaIds.map((id) => nomes.get(normalizarId(id))).find(Boolean);
       return { ...t, mentorada: dela?.nome ?? '', mentoradaId: dela?.id ?? null };
     });
+
+  // Sessão cuja data já passou e que ninguém fechou não é "próxima": ela sai da
+  // agenda e vai para uma lista própria, para a tutora dizer se aconteceu ou
+  // não. Sai da agenda, mas não sai da tela.
+  const hoje = hojeEmSaoPaulo();
+  const passouDaData = comMentorada.filter((t) => t.data !== null && t.data.slice(0, 10) < hoje);
+  const agenda = comMentorada.filter((t) => t.data === null || t.data.slice(0, 10) >= hoje).slice(0, 6);
 
   // O ranking do time: quem atendeu quanto no ano, e o que já está marcado.
   const porTutora = tutoraId
@@ -178,6 +185,21 @@ export default async function InicioPage({
         </div>
       </div>
       )}
+
+      {passouDaData.length > 0 ? (
+        <Secao
+          titulo="Passaram da data"
+          nota="Estavam marcadas e continuam em aberto. Diga se aconteceram ou não para elas saírem daqui."
+        >
+          <ul className="divide-y divide-borda overflow-hidden rounded-xl border border-borda bg-superficie">
+            {passouDaData.map((t) => (
+              <li key={t.id}>
+                <Agendada tutoria={t} />
+              </li>
+            ))}
+          </ul>
+        </Secao>
+      ) : null}
 
       <Secao titulo={tutoraId ? 'Suas próximas tutorias' : 'Próximas tutorias do time'}>
         {agenda.length === 0 ? (
