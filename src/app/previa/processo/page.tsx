@@ -6,13 +6,23 @@ import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
 import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
 import { SessoesEmAbas } from '@/components/area-mentorada/SessoesEmAbas';
-import { emHoras } from '@/lib/notion/bancoDeHoras';
+import { fatiasPorTipo } from '@/components/area-mentorada/fatias';
+import { emHoras } from '@/lib/horas';
 import { BANCO, POR_TUTORA, SESSOES } from '../exemplo';
 import { AvisoDaPrevia } from '../AvisoDaPrevia';
 
 /** As tutorias do exemplo: oito já aconteceram, quatro ainda vêm. */
 const TUTORIAS_REALIZADAS = 8;
 const TUTORIAS_A_REALIZAR = 4;
+
+/**
+ * A coluna da Fernanda segue o produto do exemplo, como na área de verdade:
+ * a My Partner conta hora, a Pronta conta sessão, dividida por tipo. Trocar
+ * o BANCO em `exemplo.ts` troca a prévia inteira, sem mexer aqui.
+ */
+const POR_HORAS: boolean = BANCO.modo === 'horas';
+const SESSOES_REALIZADAS = BANCO.cotas.reduce((n, c) => n + c.realizados, 0);
+const SESSOES_A_REALIZAR = BANCO.cotas.reduce((n, c) => n + c.total - c.realizados, 0);
 
 /**
  * Sessões e tutorias, com dados de exemplo.
@@ -55,7 +65,7 @@ export default function PreviaDoProcesso() {
         <Bloco
           icone={CircleDot}
           titulo="Progresso da mentoria"
-          descricao="Quantas tutorias e quantas horas com a Fernanda já aconteceram neste ciclo, e quantas ainda faltam."
+          descricao={`Quantas tutorias e quantas ${POR_HORAS ? 'horas' : 'sessões'} com a Fernanda já aconteceram neste ciclo, e quantas ainda faltam.`}
           acao={<span className="text-xs whitespace-nowrap text-texto-suave">2026</span>}
         >
           <div className="grid gap-8 lg:grid-cols-2">
@@ -72,21 +82,25 @@ export default function PreviaDoProcesso() {
 
             <section>
               <ColunaDoProgresso
-                titulo="Horas com a Fernanda"
-                realizadas={emHoras(BANCO.usadas)}
-                aRealizar={emHoras(BANCO.livres)}
-                rotuloRealizadas="usadas"
-                rotuloARealizar="livres"
+                titulo={POR_HORAS ? 'Horas com a Fernanda' : 'Sessões com a Fernanda'}
+                realizadas={POR_HORAS ? emHoras(BANCO.usadas) : SESSOES_REALIZADAS}
+                aRealizar={POR_HORAS ? emHoras(BANCO.livres) : SESSOES_A_REALIZAR}
+                rotuloRealizadas={POR_HORAS ? 'usadas' : undefined}
+                rotuloARealizar={POR_HORAS ? 'livres' : undefined}
               />
               <div className="mt-6">
                 <DonutTutoras
-                  rotulo="Banco de horas"
-                  unidade={{ singular: 'hora', plural: 'horas', horas: true }}
-                  fatias={[
-                    { rotulo: 'Usadas', total: BANCO.usadas, cor: 'var(--marca)' },
-                    { rotulo: 'Reservadas', total: BANCO.agendadas, cor: 'var(--andamento)' },
-                    { rotulo: 'Livres', total: BANCO.livres, cor: 'var(--superficie-2)' },
-                  ].filter((f) => f.total > 0)}
+                  rotulo={POR_HORAS ? 'Banco de horas' : 'Por tipo'}
+                  unidade={POR_HORAS ? { singular: 'hora', plural: 'horas', horas: true } : undefined}
+                  fatias={
+                    POR_HORAS
+                      ? [
+                          { rotulo: 'Usadas', total: BANCO.usadas, cor: 'var(--marca)' },
+                          { rotulo: 'Reservadas', total: BANCO.agendadas, cor: 'var(--andamento)' },
+                          { rotulo: 'Livres', total: BANCO.livres, cor: 'var(--superficie-2)' },
+                        ].filter((f) => f.total > 0)
+                      : fatiasPorTipo(BANCO.cotas.map((c) => ({ tipo: c.tipo, total: c.total })))
+                  }
                 />
               </div>
             </section>

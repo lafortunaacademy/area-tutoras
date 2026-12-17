@@ -1,4 +1,5 @@
 import type { DadosDaTelaInicial } from '@/components/area-mentorada/inicio/TelaInicial';
+import type { Cota } from '@/lib/notion/bancoDeHoras';
 
 /**
  * Os dados de exemplo da prévia.
@@ -248,7 +249,7 @@ export const BANCO = {
   produto: 'partner' as const,
   ciclo: 'Ciclo 2',
   ciclos: ['Ciclo 2', 'Ciclo 1'],
-  cotas: [],
+  cotas: [] as Cota[],
   total: 15,
   usadas: 5,
   agendadas: 4,

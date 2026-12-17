@@ -42,3 +42,6 @@ next-env.d.ts
 
 # Protótipo de referência, só para consulta local.
 prototipo.html
+
+# Os PDFs do tutorial da área da cliente: ficam no Downloads dela, não no repositório.
+Area-da-cliente-*.pdf
