@@ -69,7 +69,9 @@ function Bloco({
         <div className="flex gap-2.5">
           <span aria-hidden className="mt-2 h-1 w-1 shrink-0 rounded-full bg-texto-suave" />
           <div className="min-w-0 flex-1">
-            <span className="whitespace-pre-line">{bloco.texto}</span>
+            <span className="whitespace-pre-line">
+              <Escrito texto={bloco.texto} />
+            </span>
             {filhos}
           </div>
         </div>
@@ -82,7 +84,9 @@ function Bloco({
             •
           </span>
           <div className="min-w-0 flex-1">
-            <span className="whitespace-pre-line">{bloco.texto}</span>
+            <span className="whitespace-pre-line">
+              <Escrito texto={bloco.texto} />
+            </span>
             {filhos}
           </div>
         </div>
@@ -103,7 +107,7 @@ function Bloco({
           </span>
           <div className="min-w-0 flex-1">
             <span className={`whitespace-pre-line ${bloco.marcado ? 'text-texto-suave line-through' : ''}`}>
-              {bloco.texto}
+              <Escrito texto={bloco.texto} />
             </span>
             {filhos}
           </div>
@@ -113,7 +117,7 @@ function Bloco({
     case 'quote':
       return (
         <blockquote className="whitespace-pre-line border-l-2 border-marca pl-4 text-texto-suave">
-          {bloco.texto}
+          <Escrito texto={bloco.texto} />
           {filhos}
         </blockquote>
       );
@@ -238,7 +242,9 @@ function Bloco({
     default:
       return bloco.texto ? (
         <div>
-          <p className="whitespace-pre-line">{bloco.texto}</p>
+          <p className="whitespace-pre-line">
+            <Escrito texto={bloco.texto} />
+          </p>
           {filhos}
         </div>
       ) : (
@@ -254,6 +260,42 @@ function Marca({ sim }: { sim: boolean }) {
   ) : (
     <X aria-label="não" size={16} className="mx-auto text-parado" />
   );
+}
+
+/** Endereço solto no meio do texto, que o Notion não transformou em link. */
+const ENDERECO = /https?:\/\/[^\s<>()\[\]"']+/g;
+
+/**
+ * O texto de um bloco, com endereço solto virando link curto.
+ *
+ * Um vídeo colado numa sessão chega como o endereço inteiro, e um endereço do
+ * Drive ou do Notion tem oitenta caracteres de código: ele estourava a linha,
+ * empurrava o resto e não dizia nada a quem lia. Agora o que aparece é "Abrir
+ * link"; o endereço continua no link e no `title`, para quem quiser copiar.
+ */
+function Escrito({ texto }: { texto: string }) {
+  const partes: React.ReactNode[] = [];
+  let fim = 0;
+  for (const achado of texto.matchAll(ENDERECO)) {
+    const inicio = achado.index ?? 0;
+    if (inicio > fim) partes.push(texto.slice(fim, inicio));
+    partes.push(
+      <a
+        key={inicio}
+        href={achado[0]}
+        target="_blank"
+        rel="noreferrer"
+        title={achado[0]}
+        className="text-marca underline underline-offset-2"
+      >
+        Abrir link
+      </a>,
+    );
+    fim = inicio + achado[0].length;
+  }
+  if (partes.length === 0) return <>{texto}</>;
+  if (fim < texto.length) partes.push(texto.slice(fim));
+  return <>{partes}</>;
 }
 
 /**
