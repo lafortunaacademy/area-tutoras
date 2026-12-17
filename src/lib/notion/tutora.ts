@@ -4,8 +4,9 @@ import { guardado } from './cache';
 import { getPage, queryDatabase } from './client';
 import { tutoriasDaTutora } from './tutorias';
 import { resolverDatabaseId } from './resolver';
-import { TUTORA, VALOR_POR_SESSAO } from './config';
+import { ADVISOR, TUTORA, VALOR_POR_SESSAO } from './config';
 import { arquivoUrl, texto } from './props';
+import { normalizarId } from './carteira';
 
 /** Quem é a tutora e o que ela já fez — o conteúdo da página de Início. */
 
@@ -94,17 +95,42 @@ export async function perfilDaTutora(tutoraPageId: string | null): Promise<Perfi
  * preenchida. O valor sai dessa mentoria.
  */
 export async function sessoesDaTutora(tutoraPageId: string | null): Promise<Sessao[]> {
-  const tutorias = await tutoriasDaTutora(tutoraPageId);
+  const [tutorias, nomes] = await Promise.all([tutoriasDaTutora(tutoraPageId), nomesDasTutoras()]);
+  const daAdvisor = ehDaAdvisor(nomes);
 
-  return tutorias.map((t) => ({
-    id: t.id,
-    titulo: t.sessao,
-    data: t.data,
-    mentoradaIds: t.mentoradaIds,
-    tutoraIds: t.tutoraIds,
-    mentoria: t.mentoria.trim() || SEM_MENTORIA,
-    valor: valorDaSessao(t.mentoria),
-  }));
+  return tutorias
+    .filter((t) => !t.tutoraIds.some(daAdvisor))
+    .map((t) => ({
+      id: t.id,
+      titulo: t.sessao,
+      data: t.data,
+      mentoradaIds: t.mentoradaIds,
+      tutoraIds: t.tutoraIds,
+      mentoria: t.mentoria.trim() || SEM_MENTORIA,
+      valor: valorDaSessao(t.mentoria),
+    }));
+}
+
+/**
+ * A linha é da Fernanda?
+ *
+ * A Fernanda conduz a mentoria: o que ela faz são check-ins, planejamentos e
+ * sessões, não tutoria. Sem este corte, as quatrocentas e tantas sessões dela
+ * entravam na contagem de tutorias do ano e no financeiro, como se fossem
+ * tutoria paga por sessão.
+ *
+ * O corte é pela relation `Tutoras`, não pela fórmula `Tutoria` do controle:
+ * aquela fórmula tira o tema do NOME da sessão e só conhece uma lista fechada
+ * de palavras, então "Design", "Organização financeira" e "Posicionamento"
+ * sozinho caem fora e viram "Fernanda" — zerando tutora inteira. Quem deu a
+ * sessão não depende de como alguém escreveu o nome dela.
+ */
+function ehDaAdvisor(nomes: Map<string, string>): (id: string) => boolean {
+  const porId = new Map([...nomes].map(([id, nome]) => [normalizarId(id), nome]));
+  return (id) => {
+    const nome = porId.get(normalizarId(id)) ?? '';
+    return nome.trim().split(' ')[0].toLowerCase() === ADVISOR.toLowerCase();
+  };
 }
 
 /** `null` quando a mentoria não casa com nenhuma regra — melhor do que chutar. */
