@@ -33,6 +33,7 @@ import { ObjetivosPorAno } from '@/components/TabelaObjetivos';
 import { Bloco } from '@/components/area-mentorada/Bloco';
 import { fatiasPorTipo, montarFatias, type Fatia } from '@/components/area-mentorada/fatias';
 import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
+import { ColunaDoProgresso } from '@/components/area-mentorada/ColunaDoProgresso';
 import { anoSelecionado, anosDisponiveis } from '@/components/area-mentorada/financeiro';
 import { LinhaDoTempo } from '@/components/area-mentorada/LinhaDoTempo';
 import { Tarefas } from '@/components/area-mentorada/Tarefas';
@@ -92,40 +93,6 @@ function medidorDaFernanda(banco: Banco | null) {
 
 /** "9h" vira "9" dentro do anel, onde o "h" só rouba espaço. */
 const semH = (t: string) => t.replace(/h$/, '');
-
-/** Uma das duas colunas do quadro de progresso: o que já foi e o que falta. */
-function ColunaDoProgresso({
-  titulo,
-  realizadas,
-  aRealizar,
-  rotuloRealizadas,
-  rotuloARealizar,
-}: {
-  titulo: string;
-  /** Texto já pronto nas horas ("7h30"), número nas sessões. */
-  realizadas: number | string;
-  aRealizar: number | string;
-  rotuloRealizadas?: string;
-  rotuloARealizar?: string;
-}) {
-  return (
-    <div className="rounded-xl border border-borda bg-superficie-2 p-5">
-      <p className="rotulo text-[12px] text-destaque">{titulo}</p>
-      <div className="mt-4 flex items-end gap-8">
-        <div>
-          <p className="display text-4xl leading-none">{realizadas}</p>
-          <p className="mt-1.5 text-xs text-texto-suave">
-            {rotuloRealizadas ?? (realizadas === 1 ? 'realizada' : 'realizadas')}
-          </p>
-        </div>
-        <div>
-          <p className="display text-4xl leading-none text-texto-suave">{aRealizar}</p>
-          <p className="mt-1.5 text-xs text-texto-suave">{rotuloARealizar ?? 'a realizar'}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
   const { todos, dela, rotulo } = await ciclos(mentorada);
@@ -221,7 +188,7 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
                 <DonutTutoras
                   rotulo={porHoras ? 'Banco de horas' : 'Por tipo'}
                   fatias={porTipoDaFernanda}
-                  unidade={porHoras ? { singular: 'hora', plural: 'horas', comoTexto: emHoras } : undefined}
+                  unidade={porHoras ? { singular: 'hora', plural: 'horas', horas: true } : undefined}
                 />
               </div>
             </section>

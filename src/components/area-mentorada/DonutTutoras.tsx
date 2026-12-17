@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { emHoras } from '@/lib/horas';
 import type { Fatia } from './fatias';
 
 const RAIO = 52;
@@ -30,7 +31,7 @@ export function DonutTutoras({
    * partner de 2027 em diante conta hora, e aí o centro precisa dizer isso,
    * senão "9" no meio de uma rosca de horas se lê como nove sessões.
    */
-  unidade?: { singular: string; plural: string; comoTexto?: (n: number) => string };
+  unidade?: { singular: string; plural: string; horas?: boolean };
 }) {
   const [ativa, setAtiva] = useState<string | null>(null);
   const total = fatias.reduce((s, f) => s + f.total, 0);
@@ -93,14 +94,14 @@ export function DonutTutoras({
           ) : destaque ? (
             <>
               <span className="display text-4xl leading-none">
-                {unidade?.comoTexto ? unidade.comoTexto(destaque.total) : destaque.total}
+                {unidade?.horas ? emHoras(destaque.total) : destaque.total}
               </span>
               <span className="mt-1 line-clamp-2 text-[12px] leading-tight text-texto-suave">{destaque.rotulo}</span>
             </>
           ) : (
             <>
               <span className="display text-4xl leading-none">
-                {unidade?.comoTexto ? unidade.comoTexto(total) : total}
+                {unidade?.horas ? emHoras(total) : total}
               </span>
               <span className="mt-1 text-xs text-texto-suave">
                 {unidade ? (total === 1 ? unidade.singular : unidade.plural) : total === 1 ? 'sessão' : 'sessões'}
@@ -129,7 +130,7 @@ export function DonutTutoras({
                 {f.rotulo}
               </span>
               <span className="text-texto-suave tabular-nums">
-                {unidade?.comoTexto ? unidade.comoTexto(f.total) : f.total}
+                {unidade?.horas ? emHoras(f.total) : f.total}
               </span>
             </li>
           ))}

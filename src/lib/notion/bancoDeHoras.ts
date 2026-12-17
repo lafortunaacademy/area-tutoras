@@ -302,10 +302,4 @@ async function totalDaMentorada(mentoradaId: string): Promise<number> {
   return (pagina && numero(pagina, MENTORADA.bancoDeHoras)) || TOTAL_PADRAO;
 }
 
-/** "1,5" vira "1h30". É assim que a mentorada lê o próprio saldo. */
-export function emHoras(horas: number): string {
-  const inteiras = Math.floor(horas);
-  const minutos = Math.round((horas - inteiras) * 60);
-  if (!minutos) return `${inteiras}h`;
-  return inteiras ? `${inteiras}h${String(minutos).padStart(2, '0')}` : `${minutos} min`;
-}
+export { emHoras } from '@/lib/horas';

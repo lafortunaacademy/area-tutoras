@@ -1,20 +1,29 @@
 import { Suspense } from 'react';
-import { CalendarClock, CircleDot, Clock, Video } from 'lucide-react';
+import { CircleDot, Video } from 'lucide-react';
 import { Bloco } from '@/components/area-mentorada/Bloco';
-import { BancoDeHoras } from '@/components/area-mentorada/BancoDeHoras';
+import { ColunaDoProgresso } from '@/components/area-mentorada/ColunaDoProgresso';
 import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
-import { TutoriasPorMes } from '@/components/area-mentorada/TutoriasPorMes';
 import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
 import { SessoesEmAbas } from '@/components/area-mentorada/SessoesEmAbas';
-import { A_REALIZAR, BANCO, POR_MES, REALIZADAS, SESSOES } from '../exemplo';
+import { emHoras } from '@/lib/notion/bancoDeHoras';
+import { BANCO, POR_TUTORA, SESSOES } from '../exemplo';
 import { AvisoDaPrevia } from '../AvisoDaPrevia';
 
+/** As tutorias do exemplo: oito já aconteceram, quatro ainda vêm. */
+const TUTORIAS_REALIZADAS = 8;
+const TUTORIAS_A_REALIZAR = 4;
+
 /**
- * Seu processo de mentoria, com dados de exemplo.
+ * Sessões e tutorias, com dados de exemplo.
  *
- * As sessões e tutorias ficam de fora: cada linha abre o conteúdo da página
- * dela no controle, e isso não existe numa prévia inventada.
+ * Desenha o mesmo quadro da área de verdade, na mesma ordem: primeiro todas
+ * as sessões, depois o progresso em duas colunas. A cliente do exemplo é My
+ * Partner, então a coluna da Fernanda conta hora; numa Pronta ela contaria
+ * sessão, dividida por tipo.
+ *
+ * As sessões não abrem: cada linha levaria ao conteúdo da página dela no
+ * controle, e isso não existe numa prévia inventada.
  */
 export default function PreviaDoProcesso() {
   return (
@@ -22,48 +31,10 @@ export default function PreviaDoProcesso() {
       <p className="rotulo text-[12px] text-texto-suave">Mentorada Exemplo</p>
       <h1 className="display mt-1 text-3xl italic text-marca">Sessões e tutorias</h1>
       <p className="mt-2 max-w-2xl text-sm text-texto-suave">
-        As horas com a Fernanda, o andamento do ciclo e todas as sessões e tutorias, em detalhe.
+        Todas as sessões e tutorias do ciclo, e como a mentoria está andando.
       </p>
 
       <div className="mt-6 space-y-4">
-        <Bloco icone={Clock} titulo="Banco de horas com a Fernanda">
-          <BancoDeHoras banco={BANCO} />
-        </Bloco>
-
-        <Bloco
-          icone={CircleDot}
-          titulo="Progresso da mentoria"
-          descricao="Tudo o que já foi realizado no seu processo de mentoria e o que está por vir."
-          acao={<span className="text-xs whitespace-nowrap text-texto-suave">2026</span>}
-        >
-          {/* O que já aconteceu é um número, não uma rosca: a rosca por tutora
-              repetia o que as barras ao lado já contam, e ainda somava o
-              quando. */}
-          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="display text-4xl leading-none">
-              {REALIZADAS.reduce((n, f) => n + f.total, 0)}
-            </span>
-            <span className="text-sm text-texto-suave">sessões realizadas neste ciclo</span>
-          </p>
-
-          <div className="mt-6 grid gap-10 py-2 lg:grid-cols-2">
-            <DonutTutoras rotulo="A realizar" fatias={A_REALIZAR} />
-            <div>
-              <p className="mb-3 w-fit rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
-                Tutorias realizadas
-              </p>
-              <TutoriasPorMes meses={POR_MES} comLegenda />
-            </div>
-          </div>
-
-          <p className="mt-5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-borda pt-4 text-sm">
-            <CalendarClock aria-hidden size={15} className="text-marca" />
-            <span className="text-texto-suave">Próxima sessão:</span>
-            <span className="font-medium">Check-in 4</span>
-            <span className="text-texto-suave">· 22/11/2026</span>
-          </p>
-        </Bloco>
-
         <Bloco
           icone={Video}
           titulo="Todas as sessões"
@@ -79,6 +50,47 @@ export default function PreviaDoProcesso() {
           }
         >
           <SessoesEmAbas mentoradaId="exemplo" sessoes={SESSOES} dona="Fernanda" />
+        </Bloco>
+
+        <Bloco
+          icone={CircleDot}
+          titulo="Progresso da mentoria"
+          descricao="Quantas tutorias e quantas horas com a Fernanda já aconteceram neste ciclo, e quantas ainda faltam."
+          acao={<span className="text-xs whitespace-nowrap text-texto-suave">2026</span>}
+        >
+          <div className="grid gap-8 lg:grid-cols-2">
+            <section>
+              <ColunaDoProgresso
+                titulo="Tutorias"
+                realizadas={TUTORIAS_REALIZADAS}
+                aRealizar={TUTORIAS_A_REALIZAR}
+              />
+              <div className="mt-6">
+                <DonutTutoras rotulo="Por tutora" fatias={POR_TUTORA} />
+              </div>
+            </section>
+
+            <section>
+              <ColunaDoProgresso
+                titulo="Horas com a Fernanda"
+                realizadas={emHoras(BANCO.usadas)}
+                aRealizar={emHoras(BANCO.livres)}
+                rotuloRealizadas="usadas"
+                rotuloARealizar="livres"
+              />
+              <div className="mt-6">
+                <DonutTutoras
+                  rotulo="Banco de horas"
+                  unidade={{ singular: 'hora', plural: 'horas', horas: true }}
+                  fatias={[
+                    { rotulo: 'Usadas', total: BANCO.usadas, cor: 'var(--marca)' },
+                    { rotulo: 'Reservadas', total: BANCO.agendadas, cor: 'var(--andamento)' },
+                    { rotulo: 'Livres', total: BANCO.livres, cor: 'var(--superficie-2)' },
+                  ].filter((f) => f.total > 0)}
+                />
+              </div>
+            </section>
+          </div>
         </Bloco>
 
         <Convite hubHref="/previa/tutorias" soHub />

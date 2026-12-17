@@ -282,6 +282,17 @@ export const REALIZADAS = [
   { rotulo: 'Nadjia', total: 1, cor: COR(4) },
 ];
 
+/**
+ * As tutorias do ciclo por tutora, realizadas e a realizar juntas: é o que a
+ * rosca da coluna das tutorias mostra na área de verdade.
+ */
+export const POR_TUTORA = [
+  { rotulo: 'Allana', total: 4, cor: COR(1) },
+  { rotulo: 'Carolina Silva', total: 3, cor: COR(2) },
+  { rotulo: 'Thana', total: 3, cor: COR(3) },
+  { rotulo: 'Nadjia', total: 2, cor: COR(4) },
+];
+
 /** O que ainda falta no ciclo, por tipo de encontro. */
 export const A_REALIZAR = [
   { rotulo: 'Tutoria', total: 4, cor: COR(5) },
