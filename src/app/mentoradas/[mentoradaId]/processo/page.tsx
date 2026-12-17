@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
-import { CircleDot, Clock, Video } from 'lucide-react';
+import { CircleDot, Video } from 'lucide-react';
 import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
-import { Carregando, SecaoBancoDeHoras, SecaoProgresso, SecaoSessoes } from '../secoes';
+import { Carregando, SecaoProgresso, SecaoSessoes } from '../secoes';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,19 +32,14 @@ export default async function ProcessoPage({
       <p className="rotulo text-[12px] text-texto-suave">{mentorada.nome}</p>
       <h1 className="display mt-1 text-3xl text-marca">Sessões e tutorias</h1>
       <p className="mt-2 max-w-2xl text-sm text-texto-suave">
-        As horas com a Fernanda, o andamento do ciclo e todas as sessões e tutorias, em detalhe.
+        Todas as sessões e tutorias do ciclo, e como a mentoria está andando.
       </p>
 
-      {/* O progresso desceu para o fim de propósito: ele é o fechamento da
-          página, o quadro que resume o ciclo em dois números de cada lado. O
-          que a mentorada vem ver primeiro são as horas e as sessões em si. */}
+      {/* Duas coisas, nesta ordem: as sessões, que é o que ela vem ver, e o
+          quadro que fecha o ciclo. O banco de horas era um cartão à parte aqui
+          em cima e virou a coluna da Fernanda, dentro do progresso: estava
+          dizendo o mesmo que ela, com outro desenho. */}
       <div className="mt-6 space-y-4">
-        <div id="horas" className="scroll-mt-6">
-          <Suspense fallback={<Carregando icone={Clock} titulo="Banco de horas com a Fernanda" altura="h-56" />}>
-            <SecaoBancoDeHoras mentorada={mentorada} />
-          </Suspense>
-        </div>
-
         <div id="sessoes" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={Video} titulo="Todas as sessões" altura="h-48" />}>
             <SecaoSessoes mentorada={mentorada} anoPedido={anoPedido} detalhar={visitante.admin} />

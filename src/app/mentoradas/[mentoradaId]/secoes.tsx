@@ -5,7 +5,6 @@ import {
   ListChecks,
   Target,
   Video,
-  Clock,
   FolderKanban,
 } from 'lucide-react';
 import type { Mentorada } from '@/lib/notion/carteira';
@@ -34,8 +33,7 @@ import { Resultados, type DadosDeResultados } from '@/components/area-mentorada/
 import { AvisoNotion } from '@/components/AvisoNotion';
 import { ObjetivosPorAno } from '@/components/TabelaObjetivos';
 import { Bloco } from '@/components/area-mentorada/Bloco';
-import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
-import { fatiasPorTipo, montarFatias } from '@/components/area-mentorada/fatias';
+import { montarFatias } from '@/components/area-mentorada/fatias';
 import { TutoriasPorMes } from '@/components/area-mentorada/TutoriasPorMes';
 import { anoSelecionado, anosDisponiveis } from '@/components/area-mentorada/financeiro';
 import { LinhaDoTempo } from '@/components/area-mentorada/LinhaDoTempo';
@@ -59,8 +57,6 @@ export function Carregando({ icone, titulo, altura }: { icone: typeof CircleDot;
   );
 }
 
-/** Quantas sessões as fatias somam. */
-const somar = (fatias: { total: number }[]) => fatias.reduce((n, f) => n + f.total, 0);
 
 /**
  * O medidor dos encontros com a Fernanda, na tela inicial.
@@ -131,9 +127,13 @@ function ColunaDoProgresso({
 export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
   const { todos, dela, rotulo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela);
-  const [progresso, dados] = await Promise.all([
+  const [progresso, dados, banco] = await Promise.all([
     progressoDaMentoria(mentorada, ciclo).catch(() => null),
     sessoesPorCiclo(mentorada).catch(() => null),
+    // O banco de horas era um cartão separado, lá em cima. Virou a parte de
+    // baixo da coluna da Fernanda: tudo sobre ela num lugar só, e as partners
+    // não perdem as horas, que é o que aquele cartão tinha de próprio.
+    bancoDeHoras(mentorada, ciclo).catch(() => null),
   ]);
   const fatias = progresso ? montarFatias(progresso.porTutora.realizadas, progresso.porTutora.aRealizar) : null;
   // O terceiro gráfico: as realizadas do ciclo, mês a mês, com a cor de cada tutora.
@@ -158,24 +158,39 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
     >
       {progresso && fatias ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <ColunaDoProgresso
-              titulo="Tutorias"
-              realizadas={contar(progresso.porTutora.realizadas, false)}
-              aRealizar={contar(progresso.porTutora.aRealizar, false)}
-            />
-            <ColunaDoProgresso
-              titulo="Sessões com a Fernanda"
-              realizadas={contar(progresso.porTutora.realizadas, true)}
-              aRealizar={contar(progresso.porTutora.aRealizar, true)}
-            />
-          </div>
+          {/* Uma coluna por quem conduz. No celular elas empilham, e a tabela
+              de encontros da Fernanda tem a largura toda para si. */}
+          <div className="grid gap-8 lg:grid-cols-2">
+            <section>
+              <ColunaDoProgresso
+                titulo="Tutorias"
+                realizadas={contar(progresso.porTutora.realizadas, false)}
+                aRealizar={contar(progresso.porTutora.aRealizar, false)}
+              />
+              <div className="mt-5">
+                <p className="mb-3 w-fit rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
+                  Mês a mês
+                </p>
+                <TutoriasPorMes meses={porMes} comLegenda />
+              </div>
+            </section>
 
-          <div className="mt-8">
-            <p className="mb-3 w-fit rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
-              Tutorias realizadas, mês a mês
-            </p>
-            <TutoriasPorMes meses={porMes} comLegenda />
+            <section>
+              <ColunaDoProgresso
+                titulo="Sessões com a Fernanda"
+                realizadas={contar(progresso.porTutora.realizadas, true)}
+                aRealizar={contar(progresso.porTutora.aRealizar, true)}
+              />
+              <div className="mt-5">
+                {banco ? (
+                  <BancoDeHoras banco={banco} />
+                ) : (
+                  <p className="py-4 text-sm text-texto-suave">
+                    Não foi possível carregar os encontros com a Fernanda agora.
+                  </p>
+                )}
+              </div>
+            </section>
           </div>
           {progresso.proxima ? (
             <p className="mt-5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-borda pt-4 text-sm">
@@ -434,39 +449,6 @@ export function nomesDaLista(nomes: Map<string, string>, id: string): string {
   return (nomes.get(id) ?? nomes.get(normalizarId(id)) ?? '').trim();
 }
 
-export async function SecaoBancoDeHoras({ mentorada }: { mentorada: Mentorada }) {
-  const { todos, dela, rotulo } = await ciclos(mentorada);
-  const ciclo = cicloEscolhido(todos, dela);
-  const banco = await bancoDeHoras(mentorada, ciclo).catch(() => null);
-
-  // O título segue a régua do ciclo: num ciclo antigo não havia banco de horas
-  // nenhum, e chamar aquilo de banco seria descrever errado o que está na tela.
-  const porHoras = banco?.modo !== 'quantidade';
-  const titulo = porHoras
-    ? 'Banco de horas com a Fernanda'
-    : banco?.produto === 'ppfd'
-      ? 'Sessões com a Fernanda'
-      : 'Encontros com a Fernanda';
-
-  return (
-    <Bloco
-      icone={Clock}
-      titulo={titulo}
-      descricao={
-        porHoras
-          ? 'Os encontros do ano com ela: o que já foi usado, o que está reservado e o que sobra.'
-          : 'Os encontros do ano com ela: quantos já aconteceram e quantos ainda cabem.'
-      }
-      acao={<span className="text-xs whitespace-nowrap text-texto-suave">{rotulo(ciclo)}</span>}
-    >
-      {banco ? (
-        <BancoDeHoras banco={banco} />
-      ) : (
-        <p className="py-6 text-center text-sm text-texto-suave">Não foi possível carregar o banco de horas agora.</p>
-      )}
-    </Bloco>
-  );
-}
 
 export async function SecaoTarefas({
   mentoradaId,
