@@ -19,7 +19,6 @@ import { Medidores, RestoDaTelaInicial } from '@/components/area-mentorada/inici
 import { mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
 import { assuntoDoEncontro, emHoras, ehDoAdvisor } from '@/lib/notion/bancoDeHoras';
 import { nomesDasTutoras } from '@/lib/notion/tutora';
-import { BancoDeHoras } from '@/components/area-mentorada/BancoDeHoras';
 import { normalizarId } from '@/lib/notion/carteira';
 import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import { SessoesEmAbas } from '@/components/area-mentorada/SessoesEmAbas';
@@ -99,10 +98,15 @@ function ColunaDoProgresso({
   titulo,
   realizadas,
   aRealizar,
+  rotuloRealizadas,
+  rotuloARealizar,
 }: {
   titulo: string;
-  realizadas: number;
-  aRealizar: number;
+  /** Texto já pronto nas horas ("7h30"), número nas sessões. */
+  realizadas: number | string;
+  aRealizar: number | string;
+  rotuloRealizadas?: string;
+  rotuloARealizar?: string;
 }) {
   return (
     <div className="rounded-xl border border-borda bg-superficie-2 p-5">
@@ -111,12 +115,12 @@ function ColunaDoProgresso({
         <div>
           <p className="display text-4xl leading-none">{realizadas}</p>
           <p className="mt-1.5 text-xs text-texto-suave">
-            {realizadas === 1 ? 'realizada' : 'realizadas'}
+            {rotuloRealizadas ?? (realizadas === 1 ? 'realizada' : 'realizadas')}
           </p>
         </div>
         <div>
           <p className="display text-4xl leading-none text-texto-suave">{aRealizar}</p>
-          <p className="mt-1.5 text-xs text-texto-suave">a realizar</p>
+          <p className="mt-1.5 text-xs text-texto-suave">{rotuloARealizar ?? 'a realizar'}</p>
         </div>
       </div>
     </div>
@@ -162,13 +166,25 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
     return montarFatias(lista, []).realizadas;
   })();
 
-  /** O combinado com a Fernanda, por tipo. Sem cotas (ciclo de horas), por feito e a fazer. */
-  const porTipoDaFernanda: Fatia[] = banco?.cotas.length
-    ? fatiasPorTipo(banco.cotas.filter((c) => c.total > 0).map((c) => ({ tipo: c.tipo, total: c.total })))
-    : [
-        { rotulo: 'Realizadas', total: contar(progresso?.porTutora.realizadas ?? [], true), cor: 'var(--marca)' },
-        { rotulo: 'A realizar', total: contar(progresso?.porTutora.aRealizar ?? [], true), cor: 'var(--andamento)' },
-      ].filter((f) => f.total > 0);
+  /**
+   * O combinado com a Fernanda. Na Pronta e nos ciclos antigos é por tipo, em
+   * sessões. Na partner de 2027 em diante é o banco de horas, e aí a mesma
+   * rosca conta hora: o que já foi usado, o que está reservado e o que sobra.
+   * "Reservado" não é "gasto", e a diferença muda a decisão de marcar.
+   */
+  const porHoras = banco?.modo === 'horas';
+  const porTipoDaFernanda: Fatia[] = porHoras
+    ? [
+        { rotulo: 'Usadas', total: banco!.usadas, cor: 'var(--marca)' },
+        { rotulo: 'Reservadas', total: banco!.agendadas, cor: 'var(--andamento)' },
+        { rotulo: 'Livres', total: banco!.livres, cor: 'var(--superficie-2)' },
+      ].filter((f) => f.total > 0)
+    : banco?.cotas.length
+      ? fatiasPorTipo(banco.cotas.filter((c) => c.total > 0).map((c) => ({ tipo: c.tipo, total: c.total })))
+      : [
+          { rotulo: 'Realizadas', total: contar(progresso?.porTutora.realizadas ?? [], true), cor: 'var(--marca)' },
+          { rotulo: 'A realizar', total: contar(progresso?.porTutora.aRealizar ?? [], true), cor: 'var(--andamento)' },
+        ].filter((f) => f.total > 0);
 
   return (
     <Bloco
@@ -195,20 +211,19 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
 
             <section>
               <ColunaDoProgresso
-                titulo="Sessões com a Fernanda"
-                realizadas={contar(progresso.porTutora.realizadas, true)}
-                aRealizar={contar(progresso.porTutora.aRealizar, true)}
+                titulo={porHoras ? 'Horas com a Fernanda' : 'Sessões com a Fernanda'}
+                realizadas={porHoras ? emHoras(banco!.usadas) : contar(progresso.porTutora.realizadas, true)}
+                aRealizar={porHoras ? emHoras(banco!.livres) : contar(progresso.porTutora.aRealizar, true)}
+                rotuloRealizadas={porHoras ? 'usadas' : undefined}
+                rotuloARealizar={porHoras ? 'livres' : undefined}
               />
               <div className="mt-6">
-                <DonutTutoras rotulo="Por tipo" fatias={porTipoDaFernanda} />
+                <DonutTutoras
+                  rotulo={porHoras ? 'Banco de horas' : 'Por tipo'}
+                  fatias={porTipoDaFernanda}
+                  unidade={porHoras ? { singular: 'hora', plural: 'horas', comoTexto: emHoras } : undefined}
+                />
               </div>
-              {/* O banco de horas só nas partners de 2027 em diante: lá a
-                  conta é em horas, e a rosca por tipo não a substitui. */}
-              {banco?.modo === 'horas' ? (
-                <div className="mt-6">
-                  <BancoDeHoras banco={banco} />
-                </div>
-              ) : null}
             </section>
           </div>
         </>

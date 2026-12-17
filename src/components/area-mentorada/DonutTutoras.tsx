@@ -19,11 +19,18 @@ export function DonutTutoras({
   rotulo,
   fatias,
   legenda = true,
+  unidade,
 }: {
   rotulo: string;
   fatias: Fatia[];
   /** As duas roscas usam a mesma cor por tutora, então basta uma legenda. */
   legenda?: boolean;
+  /**
+   * O que o número do centro conta. O padrão é sessão, que é o caso comum; a
+   * partner de 2027 em diante conta hora, e aí o centro precisa dizer isso,
+   * senão "9" no meio de uma rosca de horas se lê como nove sessões.
+   */
+  unidade?: { singular: string; plural: string; comoTexto?: (n: number) => string };
 }) {
   const [ativa, setAtiva] = useState<string | null>(null);
   const total = fatias.reduce((s, f) => s + f.total, 0);
@@ -85,13 +92,19 @@ export function DonutTutoras({
             <span className="text-xs text-texto-suave">Sem dados</span>
           ) : destaque ? (
             <>
-              <span className="display text-4xl leading-none">{destaque.total}</span>
+              <span className="display text-4xl leading-none">
+                {unidade?.comoTexto ? unidade.comoTexto(destaque.total) : destaque.total}
+              </span>
               <span className="mt-1 line-clamp-2 text-[12px] leading-tight text-texto-suave">{destaque.rotulo}</span>
             </>
           ) : (
             <>
-              <span className="display text-4xl leading-none">{total}</span>
-              <span className="mt-1 text-xs text-texto-suave">{total === 1 ? 'sessão' : 'sessões'}</span>
+              <span className="display text-4xl leading-none">
+                {unidade?.comoTexto ? unidade.comoTexto(total) : total}
+              </span>
+              <span className="mt-1 text-xs text-texto-suave">
+                {unidade ? (total === 1 ? unidade.singular : unidade.plural) : total === 1 ? 'sessão' : 'sessões'}
+              </span>
             </>
           )}
         </div>
@@ -115,7 +128,9 @@ export function DonutTutoras({
               <span className="min-w-0 flex-1 text-texto">
                 {f.rotulo}
               </span>
-              <span className="text-texto-suave tabular-nums">{f.total}</span>
+              <span className="text-texto-suave tabular-nums">
+                {unidade?.comoTexto ? unidade.comoTexto(f.total) : f.total}
+              </span>
             </li>
           ))}
         </ul>
