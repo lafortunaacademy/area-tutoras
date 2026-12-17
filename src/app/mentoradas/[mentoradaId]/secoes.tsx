@@ -1,5 +1,4 @@
 import {
-  CalendarClock,
   CircleDot,
   Flag,
   ListChecks,
@@ -33,7 +32,8 @@ import { Resultados, type DadosDeResultados } from '@/components/area-mentorada/
 import { AvisoNotion } from '@/components/AvisoNotion';
 import { ObjetivosPorAno } from '@/components/TabelaObjetivos';
 import { Bloco } from '@/components/area-mentorada/Bloco';
-import { montarFatias } from '@/components/area-mentorada/fatias';
+import { montarFatias, type Fatia } from '@/components/area-mentorada/fatias';
+import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
 import { TutoriasPorMes } from '@/components/area-mentorada/TutoriasPorMes';
 import { anoSelecionado, anosDisponiveis } from '@/components/area-mentorada/financeiro';
 import { LinhaDoTempo } from '@/components/area-mentorada/LinhaDoTempo';
@@ -149,6 +149,13 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
   const contar = (lista: TutoriasPorTutora, dela: boolean) =>
     lista.filter((t) => daFernanda(t.tutora) === dela).reduce((n, t) => n + t.total, 0);
 
+  /** A rosca de uma coluna: o que já foi e o que falta, só isso. */
+  const rosca = (realizadas: number, aRealizar: number): Fatia[] =>
+    [
+      { rotulo: 'Realizadas', total: realizadas, cor: 'var(--marca)' },
+      { rotulo: 'A realizar', total: aRealizar, cor: 'var(--andamento)' },
+    ].filter((f) => f.total > 0);
+
   return (
     <Bloco
       icone={CircleDot}
@@ -167,7 +174,16 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
                 realizadas={contar(progresso.porTutora.realizadas, false)}
                 aRealizar={contar(progresso.porTutora.aRealizar, false)}
               />
-              <div className="mt-5">
+              <div className="mt-6">
+                <DonutTutoras
+                  rotulo="Tutorias"
+                  fatias={rosca(
+                    contar(progresso.porTutora.realizadas, false),
+                    contar(progresso.porTutora.aRealizar, false),
+                  )}
+                />
+              </div>
+              <div className="mt-6">
                 <p className="mb-3 w-fit rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
                   Mês a mês
                 </p>
@@ -181,7 +197,16 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
                 realizadas={contar(progresso.porTutora.realizadas, true)}
                 aRealizar={contar(progresso.porTutora.aRealizar, true)}
               />
-              <div className="mt-5">
+              <div className="mt-6">
+                <DonutTutoras
+                  rotulo="Sessões com a Fernanda"
+                  fatias={rosca(
+                    contar(progresso.porTutora.realizadas, true),
+                    contar(progresso.porTutora.aRealizar, true),
+                  )}
+                />
+              </div>
+              <div className="mt-6">
                 {banco ? (
                   <BancoDeHoras banco={banco} />
                 ) : (
@@ -192,14 +217,6 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
               </div>
             </section>
           </div>
-          {progresso.proxima ? (
-            <p className="mt-5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-borda pt-4 text-sm">
-              <CalendarClock aria-hidden size={15} className="text-marca" />
-              <span className="text-texto-suave">Próxima sessão:</span>
-              <span className="font-medium">{progresso.proxima.sessao}</span>
-              <span className="text-texto-suave">· {progresso.proxima.data}</span>
-            </p>
-          ) : null}
         </>
       ) : (
         <p className="py-6 text-center text-sm text-texto-suave">Não foi possível carregar as sessões agora.</p>

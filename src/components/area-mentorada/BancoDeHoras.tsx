@@ -1,4 +1,3 @@
-import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import { emHoras, type BancoDeHoras as Banco } from '@/lib/notion/bancoDeHoras';
 
 /**
@@ -21,7 +20,6 @@ export function BancoDeHoras({ banco }: { banco: Banco }) {
         </p>
       ) : null}
 
-      <Encontros banco={banco} />
     </div>
   );
 }
@@ -94,105 +92,39 @@ function PorHoras({ banco }: { banco: Banco }) {
  * área.
  */
 function PorQuantidade({ banco }: { banco: Banco }) {
+  // Uma conta só, não uma barra por tipo. "0 de 1" e "0 de 5" em barras
+  // separadas obrigavam a mentorada a somar de cabeça para responder a
+  // pergunta que ela faz: quantas eu já tive, de quantas? O que cada uma é
+  // vira a linha de baixo, que é detalhe e não a conta.
+  const total = banco.cotas.reduce((n, c) => n + c.total, 0);
+  const realizados = banco.cotas.reduce((n, c) => n + c.realizados, 0);
+  const marcados = banco.cotas.reduce((n, c) => n + c.marcados, 0);
+
+  const composicao = emLista(banco.cotas.filter((c) => c.total > 0).map((c) => `${c.total} ${c.tipo}`));
+
   return (
     <div>
-      <p className="text-sm text-texto-suave">
-        {banco.produto === 'ppfd'
-          ? 'Aqui o combinado é por quantidade de sessões com a Fernanda, não por horas.'
-          : 'Neste ciclo o combinado era por quantidade de encontros, não por horas.'}
+      <p className="flex items-baseline justify-between gap-3 text-sm">
+        <span>{banco.produto === 'ppfd' ? 'Sessões com a Fernanda' : 'Encontros com a Fernanda'}</span>
+        <span className="tabular-nums">
+          <b>{realizados}</b>
+          <span className="text-texto-suave"> de {total}</span>
+        </span>
       </p>
-
-      <ul className="mt-4 space-y-4">
-        {banco.cotas.map((c) => {
-          const feitos = c.total > 0 ? Math.min((c.realizados / c.total) * 100, 100) : 0;
-          const marcados = c.total > 0 ? Math.min((c.marcados / c.total) * 100, 100 - feitos) : 0;
-          return (
-            <li key={c.tipo}>
-              <p className="flex items-baseline justify-between gap-3 text-sm">
-                <span>{c.tipo}</span>
-                <span className="tabular-nums">
-                  <b>{c.realizados}</b>
-                  <span className="text-texto-suave"> de {c.total}</span>
-                </span>
-              </p>
-              <div aria-hidden className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-superficie-2">
-                <span className="block h-full bg-marca" style={{ width: `${feitos}%` }} />
-                <span className="block h-full bg-andamento" style={{ width: `${marcados}%` }} />
-              </div>
-              {c.marcados > 0 ? (
-                <p className="mt-1 text-[12px] text-texto-suave">
-                  {c.marcados} {c.marcados === 1 ? 'marcado' : 'marcados'} e ainda por acontecer
-                </p>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+      {composicao ? <p className="mt-2 text-[13px] text-texto-suave">{composicao}.</p> : null}
+      {marcados > 0 ? (
+        <p className="mt-1 text-[12px] text-texto-suave">
+          {marcados} {marcados === 1 ? 'marcado' : 'marcados'} e ainda por acontecer
+        </p>
+      ) : null}
     </div>
   );
 }
 
-/**
- * A lista dos encontros do ciclo.
- *
- * As colunas de horas só aparecem quando o ciclo é de horas: num ciclo antigo
- * elas seriam duas colunas de números que não combinam com nada na tela.
- */
-function Encontros({ banco }: { banco: Banco }) {
-  const comHoras = banco.modo === 'horas';
-  const colunas = comHoras ? ['Data', 'Encontro', 'Previsto', 'Realizado', ''] : ['Data', 'Encontro', ''];
-
-  if (banco.encontros.length === 0) {
-    return (
-      <p className="mt-6 rounded-xl border border-borda px-4 py-6 text-center text-sm text-texto-suave">
-        Nenhum encontro com a Fernanda neste ciclo ainda.
-      </p>
-    );
-  }
-
-  return (
-    <div className="mt-6 overflow-x-auto rounded-xl border border-borda">
-      <table className="w-full text-[14px]">
-        <thead>
-          <tr className="border-b border-borda text-left">
-            {colunas.map((c) => (
-              <th
-                key={c}
-                className="px-4 py-2.5 text-[11.5px] font-medium tracking-wide whitespace-nowrap text-texto-suave uppercase"
-              >
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {banco.encontros.map((e) => (
-            <tr key={e.id} className="border-b border-borda/60 last:border-0">
-              <td className="px-4 py-2.5 whitespace-nowrap text-texto-suave tabular-nums">
-                {e.data ? e.data.slice(0, 10).split('-').reverse().slice(0, 2).join('/') : 'sem data'}
-              </td>
-              <td className="px-4 py-2.5">
-                <span className="block">{e.nome}</span>
-                {e.ehSos ? <span className="block text-xs text-texto-suave">à parte do combinado</span> : null}
-              </td>
-              {comHoras ? (
-                <>
-                  <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">{emHoras(e.previstas)}</td>
-                  <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">
-                    {e.realizadas !== null ? emHoras(e.realizadas) : <span className="text-texto-suave">·</span>}
-                  </td>
-                </>
-              ) : null}
-              <td className="px-4 py-2.5 whitespace-nowrap">
-                <EtiquetaNotion
-                  texto={e.realizado ? 'Realizado' : 'Agendado'}
-                  cor={e.realizado ? 'green' : 'yellow'}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+/** ["1 Planejamento", "5 Check-in"] -> "1 Planejamento e 5 Check-in". */
+function emLista(itens: string[]): string {
+  if (itens.length === 0) return '';
+  if (itens.length === 1) return itens[0];
+  return `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`;
 }
+
