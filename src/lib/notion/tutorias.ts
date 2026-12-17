@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { guardado } from './cache';
 import { getUser, queryDatabase, type NotionPage } from './client';
 import { resolverDatabaseId } from './resolver';
-import { TUTORIA, TUTORIA_A_REALIZAR, TUTORIA_REALIZADA } from './config';
+import { TUTORIA, TUTORIA_AGENDADA, TUTORIA_REALIZADA } from './config';
 import { corDaOpcao, data, relationIds, texto } from './props';
 
 /**
@@ -141,21 +141,21 @@ export async function temUsuarioNoNotion(email: string): Promise<boolean> {
   return usuarios.has(email.trim().toLowerCase());
 }
 
-/** Todas as sessões que ainda vão acontecer, cruas. Uma consulta por requisição. */
-const todasARealizar = cache(async (): Promise<NotionPage[]> => {
+/** Todas as sessões com encontro marcado, cruas. Uma consulta por requisição. */
+const todasAgendadas = cache(async (): Promise<NotionPage[]> => {
   const dbId = await resolverDatabaseId('tutorias');
   return queryDatabase(dbId, {
-    filter: { or: TUTORIA_A_REALIZAR.map((s) => ({ property: TUTORIA.status, status: { equals: s } })) },
+    filter: { property: TUTORIA.status, status: { equals: TUTORIA_AGENDADA } },
     limite: 2000,
   });
 });
 
 /**
- * As próximas sessões da tutora, da mais próxima para a mais distante. Sem data
- * marcada entram no fim: são as que faltam agendar.
+ * As sessões agendadas da tutora, da mais próxima para a mais distante. Só o
+ * que tem encontro marcado: o que ainda falta agendar não entra.
  */
 const agendadasGuardadas = guardado('tutorias-a-realizar', async (): Promise<TutoriaAgendada[]> => {
-  const [linhas, mentorias] = await Promise.all([todasARealizar(), mentoriaPorMentorada()]);
+  const [linhas, mentorias] = await Promise.all([todasAgendadas(), mentoriaPorMentorada()]);
   return linhas
     .map((p) => ({
       id: p.id,

@@ -123,7 +123,8 @@ export default async function InicioPage({
 
   // Sessão cuja data já passou e que ninguém fechou não é "próxima": ela sai da
   // agenda e vai para uma lista própria, para a tutora dizer se aconteceu ou
-  // não. Sai da agenda, mas não sai da tela.
+  // não. Sai da agenda, mas não sai da tela. As duas listas só têm encontro
+  // marcado: o que falta agendar fica na página da mentorada, não aqui.
   const hoje = hojeEmSaoPaulo();
   const passouDaData = comMentorada.filter((t) => t.data !== null && t.data.slice(0, 10) < hoje);
   const agenda = comMentorada.filter((t) => t.data === null || t.data.slice(0, 10) >= hoje).slice(0, 6);

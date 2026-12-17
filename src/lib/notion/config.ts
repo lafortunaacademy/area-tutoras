@@ -267,6 +267,13 @@ export const SEM_TUTORA = 'Sem tutora';
 /** Sessões que ainda vão acontecer. "Não Realizado" não entra em nenhum dos lados. */
 export const TUTORIA_A_REALIZAR: readonly string[] = ['A realizar', 'Agendar', 'Agendado'];
 
+/**
+ * A sessão que tem dia e hora combinados com a mentorada. "A realizar" e
+ * "Agendar" são compromisso do contrato, não encontro marcado: ficam de fora da
+ * agenda da tutora, que é uma lista de onde ela precisa estar.
+ */
+export const TUTORIA_AGENDADA = 'Agendado';
+
 /** Propriedades da base "Tutoras" — o perfil de quem está logada. */
 export const TUTORA = {
   nome: 'Tutora',
