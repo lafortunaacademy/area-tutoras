@@ -1,10 +1,10 @@
 import 'server-only';
 import { cache } from 'react';
 import { guardado } from './cache';
-import { queryDatabase, type NotionPage } from './client';
+import { getPage, queryDatabase, type NotionPage } from './client';
 import { resolverDatabaseId } from './resolver';
 import { MENTORADA, STATUS_INATIVOS } from './config';
-import { corDaOpcao, data, iconeUrl, texto, titulo } from './props';
+import { capaUrl, corDaOpcao, data, iconeUrl, texto, titulo } from './props';
 
 /**
  * Quem a tutora vê.
@@ -36,6 +36,35 @@ export type Mentorada = {
   contratoFim: string | null;
 };
 
+/** O retrato dela é o ícone da página; a capa serve de reserva. */
+function fotoOriginalDaMentorada(page: NotionPage): string | null {
+  return iconeUrl(page) ?? capaUrl(page);
+}
+
+/**
+ * O endereço da foto no app, com a versão da página junto.
+ *
+ * A URL que o Notion devolve é assinada e vale uma hora, então ela nunca vai
+ * para o `src` de uma imagem: a foto apareceria agora e quebraria depois. O que
+ * vai é este endereço, que `/api/fotos/mentoradas/[mentoradaId]` responde
+ * buscando uma URL nova. O `?v=` é a última edição da página: trocou a foto no
+ * controle, muda o endereço, e o navegador busca a nova.
+ */
+function enderecoDaFotoDaMentorada(id: string, versao: string): string {
+  return `/api/fotos/mentoradas/${normalizarId(id)}?v=${encodeURIComponent(versao)}`;
+}
+
+/**
+ * A foto original de uma mentorada, para a rota que a reduz. `null` se o ID não
+ * for de uma cliente (ele vem do navegador) ou se ela não tiver foto.
+ */
+export async function fotoDaMentorada(id: string): Promise<string | null> {
+  const [pagina, dbId] = await Promise.all([getPage(id).catch(() => null), resolverDatabaseId('areaClientes')]);
+  const dona = pagina?.parent?.database_id;
+  if (!pagina || !dona || normalizarId(dona) !== normalizarId(dbId)) return null;
+  return fotoOriginalDaMentorada(pagina);
+}
+
 function paraMentorada(page: NotionPage): Mentorada {
   return {
     id: page.id,
@@ -48,7 +77,7 @@ function paraMentorada(page: NotionPage): Mentorada {
     situacao: texto(page, MENTORADA.situacao),
     corSituacao: corDaOpcao(page, MENTORADA.situacao),
     areaDaClienteIds: [page.id],
-    foto: iconeUrl(page),
+    foto: fotoOriginalDaMentorada(page) ? enderecoDaFotoDaMentorada(page.id, page.last_edited_time) : null,
     contratoInicio: data(page, MENTORADA.contrato),
     contratoFim:
       (page.properties?.[MENTORADA.contrato] as { date?: { end?: string | null } } | undefined)?.date?.end ?? null,

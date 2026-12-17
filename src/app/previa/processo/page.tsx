@@ -20,7 +20,7 @@ export default function PreviaDoProcesso() {
   return (
     <div>
       <p className="rotulo text-[12px] text-texto-suave">Mentorada Exemplo</p>
-      <h1 className="display mt-1 text-3xl italic text-marca">Seu processo de mentoria</h1>
+      <h1 className="display mt-1 text-3xl italic text-marca">Sessões e tutorias</h1>
       <p className="mt-2 max-w-2xl text-sm text-texto-suave">
         As horas com a Fernanda, o andamento do ciclo e todas as sessões e tutorias, em detalhe.
       </p>
@@ -66,7 +66,7 @@ export default function PreviaDoProcesso() {
 
         <Bloco
           icone={Video}
-          titulo="Sessões e tutorias"
+          titulo="Todas as sessões"
           descricao="Todas as suas sessões, separadas entre quem conduz."
           // O único recorte de ano que sobrou na área: aqui ela olha para trás.
           acao={

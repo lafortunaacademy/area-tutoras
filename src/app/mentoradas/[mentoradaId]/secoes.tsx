@@ -196,7 +196,7 @@ export async function SecaoSessoes({
   return (
     <Bloco
       icone={Video}
-      titulo="Sessões e tutorias"
+      titulo="Todas as sessões"
       descricao="Todas as suas sessões, separadas entre quem conduz."
       acao={
         anos.length > 1 ? (

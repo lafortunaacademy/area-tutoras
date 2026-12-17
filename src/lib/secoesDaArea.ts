@@ -57,13 +57,13 @@ export const SECOES_DA_MENTORADA: SecaoMenu[] = [
     ],
   },
   {
-    rotulo: 'Seu processo de mentoria',
+    rotulo: 'Sessões e tutorias',
     rota: 'processo',
     icone: 'processo',
     filhos: [
       { rotulo: 'Banco de horas', rota: 'processo', ancora: 'horas' },
       { rotulo: 'Progresso da mentoria', rota: 'processo', ancora: 'progresso' },
-      { rotulo: 'Sessões e tutorias', rota: 'processo', ancora: 'sessoes' },
+      { rotulo: 'Todas as sessões', rota: 'processo', ancora: 'sessoes' },
     ],
   },
   // Os filhos do HUB são os nomes das tutoras, que vêm do controle: quem monta

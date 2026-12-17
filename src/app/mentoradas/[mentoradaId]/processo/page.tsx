@@ -30,7 +30,7 @@ export default async function ProcessoPage({
   return (
     <div>
       <p className="rotulo text-[12px] text-texto-suave">{mentorada.nome}</p>
-      <h1 className="display mt-1 text-3xl text-marca">Seu processo de mentoria</h1>
+      <h1 className="display mt-1 text-3xl text-marca">Sessões e tutorias</h1>
       <p className="mt-2 max-w-2xl text-sm text-texto-suave">
         As horas com a Fernanda, o andamento do ciclo e todas as sessões e tutorias, em detalhe.
       </p>
@@ -49,7 +49,7 @@ export default async function ProcessoPage({
         </div>
 
         <div id="sessoes" className="scroll-mt-6">
-          <Suspense fallback={<Carregando icone={Video} titulo="Sessões e tutorias" altura="h-48" />}>
+          <Suspense fallback={<Carregando icone={Video} titulo="Todas as sessões" altura="h-48" />}>
             <SecaoSessoes mentorada={mentorada} anoPedido={anoPedido} detalhar={visitante.admin} />
           </Suspense>
         </div>
