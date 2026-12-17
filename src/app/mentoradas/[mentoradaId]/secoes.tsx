@@ -32,9 +32,8 @@ import { Resultados, type DadosDeResultados } from '@/components/area-mentorada/
 import { AvisoNotion } from '@/components/AvisoNotion';
 import { ObjetivosPorAno } from '@/components/TabelaObjetivos';
 import { Bloco } from '@/components/area-mentorada/Bloco';
-import { montarFatias, type Fatia } from '@/components/area-mentorada/fatias';
+import { fatiasPorTipo, montarFatias, type Fatia } from '@/components/area-mentorada/fatias';
 import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
-import { TutoriasPorMes } from '@/components/area-mentorada/TutoriasPorMes';
 import { anoSelecionado, anosDisponiveis } from '@/components/area-mentorada/financeiro';
 import { LinhaDoTempo } from '@/components/area-mentorada/LinhaDoTempo';
 import { Tarefas } from '@/components/area-mentorada/Tarefas';
@@ -127,17 +126,14 @@ function ColunaDoProgresso({
 export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
   const { todos, dela, rotulo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela);
-  const [progresso, dados, banco] = await Promise.all([
+  const [progresso, banco] = await Promise.all([
     progressoDaMentoria(mentorada, ciclo).catch(() => null),
-    sessoesPorCiclo(mentorada).catch(() => null),
     // O banco de horas era um cartão separado, lá em cima. Virou a parte de
     // baixo da coluna da Fernanda: tudo sobre ela num lugar só, e as partners
     // não perdem as horas, que é o que aquele cartão tinha de próprio.
     bancoDeHoras(mentorada, ciclo).catch(() => null),
   ]);
   const fatias = progresso ? montarFatias(progresso.porTutora.realizadas, progresso.porTutora.aRealizar) : null;
-  // O terceiro gráfico: as realizadas do ciclo, mês a mês, com a cor de cada tutora.
-  const porMes = fatias ? realizadasPorMes(dados?.sessoes ?? [], ciclo, fatias.realizadas) : [];
 
   /**
    * As duas contas do quadro, lado a lado: o que é tutoria e o que é sessão
@@ -149,12 +145,30 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
   const contar = (lista: TutoriasPorTutora, dela: boolean) =>
     lista.filter((t) => daFernanda(t.tutora) === dela).reduce((n, t) => n + t.total, 0);
 
-  /** A rosca de uma coluna: o que já foi e o que falta, só isso. */
-  const rosca = (realizadas: number, aRealizar: number): Fatia[] =>
-    [
-      { rotulo: 'Realizadas', total: realizadas, cor: 'var(--marca)' },
-      { rotulo: 'A realizar', total: aRealizar, cor: 'var(--andamento)' },
-    ].filter((f) => f.total > 0);
+  /**
+   * A rosca de cada coluna mostra do que o ciclo é feito, não só quanto falta:
+   * o quanto já está nos dois números acima dela. Nas tutorias isso é por
+   * tutora, que é a pergunta que a mentorada faz ("com quem são as minhas?");
+   * nas da Fernanda é por tipo, que é como o combinado é escrito ("1
+   * planejamento e 5 check-ins").
+   */
+  const porTutora = (() => {
+    const somas = new Map<string, number>();
+    for (const { tutora, total } of [...(progresso?.porTutora.realizadas ?? []), ...(progresso?.porTutora.aRealizar ?? [])]) {
+      if (daFernanda(tutora)) continue;
+      somas.set(tutora, (somas.get(tutora) ?? 0) + total);
+    }
+    const lista = [...somas].map(([tutora, total]) => ({ tutora, total }));
+    return montarFatias(lista, []).realizadas;
+  })();
+
+  /** O combinado com a Fernanda, por tipo. Sem cotas (ciclo de horas), por feito e a fazer. */
+  const porTipoDaFernanda: Fatia[] = banco?.cotas.length
+    ? fatiasPorTipo(banco.cotas.filter((c) => c.total > 0).map((c) => ({ tipo: c.tipo, total: c.total })))
+    : [
+        { rotulo: 'Realizadas', total: contar(progresso?.porTutora.realizadas ?? [], true), cor: 'var(--marca)' },
+        { rotulo: 'A realizar', total: contar(progresso?.porTutora.aRealizar ?? [], true), cor: 'var(--andamento)' },
+      ].filter((f) => f.total > 0);
 
   return (
     <Bloco
@@ -175,19 +189,7 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
                 aRealizar={contar(progresso.porTutora.aRealizar, false)}
               />
               <div className="mt-6">
-                <DonutTutoras
-                  rotulo="Tutorias"
-                  fatias={rosca(
-                    contar(progresso.porTutora.realizadas, false),
-                    contar(progresso.porTutora.aRealizar, false),
-                  )}
-                />
-              </div>
-              <div className="mt-6">
-                <p className="mb-3 w-fit rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
-                  Mês a mês
-                </p>
-                <TutoriasPorMes meses={porMes} comLegenda />
+                <DonutTutoras rotulo="Por tutora" fatias={porTutora} />
               </div>
             </section>
 
@@ -198,23 +200,15 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
                 aRealizar={contar(progresso.porTutora.aRealizar, true)}
               />
               <div className="mt-6">
-                <DonutTutoras
-                  rotulo="Sessões com a Fernanda"
-                  fatias={rosca(
-                    contar(progresso.porTutora.realizadas, true),
-                    contar(progresso.porTutora.aRealizar, true),
-                  )}
-                />
+                <DonutTutoras rotulo="Por tipo" fatias={porTipoDaFernanda} />
               </div>
-              <div className="mt-6">
-                {banco ? (
+              {/* O banco de horas só nas partners de 2027 em diante: lá a
+                  conta é em horas, e a rosca por tipo não a substitui. */}
+              {banco?.modo === 'horas' ? (
+                <div className="mt-6">
                   <BancoDeHoras banco={banco} />
-                ) : (
-                  <p className="py-4 text-sm text-texto-suave">
-                    Não foi possível carregar os encontros com a Fernanda agora.
-                  </p>
-                )}
-              </div>
+                </div>
+              ) : null}
             </section>
           </div>
         </>
