@@ -5,7 +5,7 @@ import { exigirVisitante } from '@/lib/session';
 import { visaoGeral, type ResumoDaMentorada } from '@/lib/notion/visaoGeral';
 import { AvisoNotion } from '@/components/AvisoNotion';
 import { EtiquetaNotion } from '@/components/EtiquetaNotion';
-import { iniciais } from '@/lib/iniciais';
+import { Retrato } from '@/components/Retrato';
 
 export const dynamic = 'force-dynamic';
 
@@ -338,17 +338,6 @@ function Secao({
       <p className="mt-1 mb-4 text-sm text-texto-suave">{descricao}</p>
       {children}
     </section>
-  );
-}
-
-function Retrato({ nome, foto }: { nome: string; foto: string | null }) {
-  return foto ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={foto} alt="" className="size-7 shrink-0 rounded-full object-cover" />
-  ) : (
-    <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-marca-suave text-[11px] font-medium text-marca">
-      {iniciais(nome)}
-    </span>
   );
 }
 

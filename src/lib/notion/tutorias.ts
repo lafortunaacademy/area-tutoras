@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import { guardado } from './cache';
 import { getUser, queryDatabase, type NotionPage } from './client';
 import { resolverDatabaseId } from './resolver';
 import { TUTORIA, TUTORIA_A_REALIZAR, TUTORIA_REALIZADA } from './config';
@@ -100,14 +101,18 @@ function mentoriaDa(p: NotionPage, mapa: Map<string, string>): string {
   return '';
 }
 
-/** As sessões realizadas dela, pela relation `Tutoras`. */
-export async function tutoriasDaTutora(tutoraPageId: string | null): Promise<Tutoria[]> {
+/**
+ * Todas as realizadas, já reduzidas ao que a área usa, guardadas por um minuto.
+ *
+ * São quase mil linhas, e o Notion devolve de cem em cem: eram nove idas e uns
+ * quatro segundos e meio em TODA tela, antes de desenhar qualquer coisa, e o
+ * recorte por tutora é feito aqui na memória de qualquer jeito. O que fica
+ * guardado é a lista enxuta, não a página crua do Notion, que é grande demais
+ * para caber no cache.
+ */
+const realizadasGuardadas = guardado('tutorias-realizadas', async (): Promise<Tutoria[]> => {
   const [linhas, mentorias] = await Promise.all([todasRealizadas(), mentoriaPorMentorada()]);
-
-  // Sem página na base Tutoras não há recorte possível: quem administra e não
-  // dá tutoria vê o controle inteiro, que é o que ela precisa acompanhar.
   return linhas
-    .filter((p) => tutoraPageId === null || relationIds(p, TUTORIA.tutoras).includes(tutoraPageId))
     .map((p) => ({
       id: p.id,
       sessao: texto(p, TUTORIA.sessao),
@@ -119,6 +124,15 @@ export async function tutoriasDaTutora(tutoraPageId: string | null): Promise<Tut
       mentoria: mentoriaDa(p, mentorias),
     }))
     .sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''));
+});
+
+/** As sessões realizadas dela, pela relation `Tutoras`. */
+export async function tutoriasDaTutora(tutoraPageId: string | null): Promise<Tutoria[]> {
+  const todas = await realizadasGuardadas();
+  // Sem página na base Tutoras não há recorte possível: quem administra e não
+  // dá tutoria vê o controle inteiro, que é o que ela precisa acompanhar.
+  if (tutoraPageId === null) return todas;
+  return todas.filter((t) => t.tutoraIds.includes(tutoraPageId));
 }
 
 /** A tutora logada tem usuário do Notion reconhecido? */
@@ -140,11 +154,9 @@ const todasARealizar = cache(async (): Promise<NotionPage[]> => {
  * As próximas sessões da tutora, da mais próxima para a mais distante. Sem data
  * marcada entram no fim: são as que faltam agendar.
  */
-export async function proximasDaTutora(tutoraPageId: string | null): Promise<TutoriaAgendada[]> {
+const agendadasGuardadas = guardado('tutorias-a-realizar', async (): Promise<TutoriaAgendada[]> => {
   const [linhas, mentorias] = await Promise.all([todasARealizar(), mentoriaPorMentorada()]);
-
   return linhas
-    .filter((p) => tutoraPageId === null || relationIds(p, TUTORIA.tutoras).includes(tutoraPageId))
     .map((p) => ({
       id: p.id,
       sessao: texto(p, TUTORIA.sessao),
@@ -157,4 +169,10 @@ export async function proximasDaTutora(tutoraPageId: string | null): Promise<Tut
       mentoria: mentoriaDa(p, mentorias),
     }))
     .sort((a, b) => (a.data ?? '9999').localeCompare(b.data ?? '9999'));
+});
+
+export async function proximasDaTutora(tutoraPageId: string | null): Promise<TutoriaAgendada[]> {
+  const todas = await agendadasGuardadas();
+  if (tutoraPageId === null) return todas;
+  return todas.filter((t) => t.tutoraIds.includes(tutoraPageId));
 }

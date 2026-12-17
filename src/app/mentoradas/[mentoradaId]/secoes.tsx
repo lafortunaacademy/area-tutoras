@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import type { Mentorada } from '@/lib/notion/carteira';
 import { planejamento } from '@/lib/notion/mentorada';
-import { progressoDaMentoria } from '@/lib/notion/jornada';
+import { progressoDaMentoria, type TutoriasPorTutora } from '@/lib/notion/jornada';
 import { gestaoDeResultados, type GestaoDeResultados } from '@/lib/notion/gestao';
 import { tarefasDaMentorada } from '@/lib/notion/tarefas';
 import { projetosDaMentorada } from '@/lib/notion/projetos';
@@ -99,6 +99,35 @@ function medidorDaFernanda(banco: Banco | null) {
 /** "9h" vira "9" dentro do anel, onde o "h" só rouba espaço. */
 const semH = (t: string) => t.replace(/h$/, '');
 
+/** Uma das duas colunas do quadro de progresso: o que já foi e o que falta. */
+function ColunaDoProgresso({
+  titulo,
+  realizadas,
+  aRealizar,
+}: {
+  titulo: string;
+  realizadas: number;
+  aRealizar: number;
+}) {
+  return (
+    <div className="rounded-xl border border-borda bg-superficie-2 p-5">
+      <p className="rotulo text-[12px] text-destaque">{titulo}</p>
+      <div className="mt-4 flex items-end gap-8">
+        <div>
+          <p className="display text-4xl leading-none">{realizadas}</p>
+          <p className="mt-1.5 text-xs text-texto-suave">
+            {realizadas === 1 ? 'realizada' : 'realizadas'}
+          </p>
+        </div>
+        <div>
+          <p className="display text-4xl leading-none text-texto-suave">{aRealizar}</p>
+          <p className="mt-1.5 text-xs text-texto-suave">a realizar</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
   const { todos, dela, rotulo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela);
@@ -110,35 +139,43 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
   // O terceiro gráfico: as realizadas do ciclo, mês a mês, com a cor de cada tutora.
   const porMes = fatias ? realizadasPorMes(dados?.sessoes ?? [], ciclo, fatias.realizadas) : [];
 
+  /**
+   * As duas contas do quadro, lado a lado: o que é tutoria e o que é sessão
+   * com a Fernanda. A divisão é pelo nome de quem conduziu — ela é a advisor,
+   * e o trabalho dela não é tutoria. Vale para todo mundo, partner ou Pronta
+   * Para Fazer Dinheiro: lá o combinado é em quantidade, aqui também.
+   */
+  const daFernanda = (nome: string) => nome.toLowerCase().includes(ADVISOR.toLowerCase());
+  const contar = (lista: TutoriasPorTutora, dela: boolean) =>
+    lista.filter((t) => daFernanda(t.tutora) === dela).reduce((n, t) => n + t.total, 0);
+
   return (
     <Bloco
       icone={CircleDot}
       titulo="Progresso da mentoria"
-      descricao="Tudo o que já foi realizado no seu processo de mentoria e o que está por vir."
+      descricao="Quantas tutorias e quantas sessões com a Fernanda já aconteceram neste ciclo, e quantas ainda faltam."
       acao={<span className="text-xs whitespace-nowrap text-texto-suave">{rotulo(ciclo)}</span>}
     >
       {progresso && fatias ? (
         <>
-          {/* O que já aconteceu é um número, não uma rosca: a rosca por tutora
-              repetia o que as barras ao lado já contam, e ainda somava o
-              quando. Sobraram duas perguntas diferentes: o que falta e como o
-              ciclo andou. */}
-          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="display text-4xl leading-none">{somar(fatias.realizadas)}</span>
-            <span className="text-sm text-texto-suave">
-              {somar(fatias.realizadas) === 1 ? 'sessão realizada' : 'sessões realizadas'} neste ciclo
-            </span>
-          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ColunaDoProgresso
+              titulo="Tutorias"
+              realizadas={contar(progresso.porTutora.realizadas, false)}
+              aRealizar={contar(progresso.porTutora.aRealizar, false)}
+            />
+            <ColunaDoProgresso
+              titulo="Sessões com a Fernanda"
+              realizadas={contar(progresso.porTutora.realizadas, true)}
+              aRealizar={contar(progresso.porTutora.aRealizar, true)}
+            />
+          </div>
 
-          <div className="mt-6 grid gap-10 py-2 lg:grid-cols-2">
-            {/* "A realizar" agrupa por tipo de sessão (a propriedade "Sessão "). */}
-            <DonutTutoras rotulo="A realizar" fatias={fatiasPorTipo(progresso.porTipo.aRealizar)} />
-            <div>
-              <p className="mb-3 w-fit rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
-                Tutorias realizadas
-              </p>
-              <TutoriasPorMes meses={porMes} comLegenda />
-            </div>
+          <div className="mt-8">
+            <p className="mb-3 w-fit rounded-full bg-marca-suave px-3 py-1 text-xs font-medium text-marca">
+              Tutorias realizadas, mês a mês
+            </p>
+            <TutoriasPorMes meses={porMes} comLegenda />
           </div>
           {progresso.proxima ? (
             <p className="mt-5 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-borda pt-4 text-sm">

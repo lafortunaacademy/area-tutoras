@@ -11,6 +11,7 @@ import { GraduationCap, Home, Map, Route, Search, Settings, Sparkles, Users } fr
 import { BotaoTema } from '@/components/BotaoTema';
 import { FotoDaTutora } from '@/components/area-mentorada/FotoDaTutora';
 import { iniciais } from '@/lib/iniciais';
+import { Retrato } from '@/components/Retrato';
 
 /**
  * As três áreas do sistema, numa barra marrom à esquerda.
@@ -160,7 +161,7 @@ export function BarraDeAreas({
                   aqui ? 'bg-marca-contraste/15 font-medium' : 'opacity-70 hover:bg-marca-contraste/10 hover:opacity-100'
                 }`}
               >
-                <Retrato nome={m.nome} foto={m.foto} />
+                <Retrato nome={m.nome} foto={m.foto} tamanho="size-5" />
                 <span className="min-w-0 flex-1 truncate">{m.nome}</span>
               </Link>
 
@@ -334,19 +335,3 @@ export function BarraDeAreas({
   );
 }
 
-/** Foto pequena ao lado do nome; sem foto, as iniciais seguram o alinhamento. */
-function Retrato({ nome, foto }: { nome: string; foto: string | null }) {
-  if (foto) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={foto} alt="" className="size-5 shrink-0 rounded-full object-cover" />;
-  }
-
-  return (
-    <span
-      aria-hidden
-      className="flex size-5 shrink-0 items-center justify-center rounded-full bg-marca-contraste/20 text-[9px] font-medium"
-    >
-      {iniciais(nome)}
-    </span>
-  );
-}

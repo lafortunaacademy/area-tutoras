@@ -35,6 +35,9 @@ export default async function ProcessoPage({
         As horas com a Fernanda, o andamento do ciclo e todas as sessões e tutorias, em detalhe.
       </p>
 
+      {/* O progresso desceu para o fim de propósito: ele é o fechamento da
+          página, o quadro que resume o ciclo em dois números de cada lado. O
+          que a mentorada vem ver primeiro são as horas e as sessões em si. */}
       <div className="mt-6 space-y-4">
         <div id="horas" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={Clock} titulo="Banco de horas com a Fernanda" altura="h-56" />}>
@@ -42,15 +45,15 @@ export default async function ProcessoPage({
           </Suspense>
         </div>
 
-        <div id="progresso" className="scroll-mt-6">
-          <Suspense fallback={<Carregando icone={CircleDot} titulo="Progresso da mentoria" altura="h-56" />}>
-            <SecaoProgresso mentorada={mentorada} />
-          </Suspense>
-        </div>
-
         <div id="sessoes" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={Video} titulo="Todas as sessões" altura="h-48" />}>
             <SecaoSessoes mentorada={mentorada} anoPedido={anoPedido} detalhar={visitante.admin} />
+          </Suspense>
+        </div>
+
+        <div id="progresso" className="scroll-mt-6">
+          <Suspense fallback={<Carregando icone={CircleDot} titulo="Progresso da mentoria" altura="h-56" />}>
+            <SecaoProgresso mentorada={mentorada} />
           </Suspense>
         </div>
 
