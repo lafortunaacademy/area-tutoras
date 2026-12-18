@@ -39,6 +39,7 @@ export default async function PainelLayout({ children }: { children: React.React
         secoes={secoes}
         mentoradas={mentoradas.map((m) => ({ id: m.id, nome: m.nome, foto: m.foto }))}
         base="/painel"
+        inicioHref="/painel/inicio"
       />
 
       <div className="min-w-0 flex-1">

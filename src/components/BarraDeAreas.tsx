@@ -72,11 +72,18 @@ export function BarraDeAreas({
   mentoradas = [],
   base = '/painel',
   secoesDaMentorada = [],
+  inicioHref,
 }: {
   nome: string;
   fotoId?: string | null;
   /** Retrato enviado à mão, de quem não tem página na base Tutoras. */
   foto?: string | null;
+  /**
+   * O começo da área, acima da busca. Clicar na marca também leva para lá,
+   * mas ninguém adivinha isso: quem quer voltar para o início procura a
+   * palavra "início", não o logotipo.
+   */
+  inicioHref?: string;
   /** Administra e também dá tutoria: pode alternar entre o time e o recorte dela. */
   tambemTutora?: boolean;
   /** As três áreas do sistema. Só quem administra anda entre elas. */
@@ -137,6 +144,21 @@ export function BarraDeAreas({
 
   const lista = (
     <div className="mt-1 flex flex-col">
+      {inicioHref ? (
+        <Link
+          href={inicioHref}
+          aria-current={caminho === inicioHref ? 'page' : undefined}
+          className={`mb-2 flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] leading-snug transition ${
+            caminho === inicioHref
+              ? 'bg-marca-contraste/15 font-medium'
+              : 'opacity-70 hover:bg-marca-contraste/10 hover:opacity-100'
+          }`}
+        >
+          <Home aria-hidden size={15} className="shrink-0" />
+          Início
+        </Link>
+      ) : null}
+
       <label className="relative mb-2 block">
         <Search aria-hidden size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 opacity-60" />
         <input

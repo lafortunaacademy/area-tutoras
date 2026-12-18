@@ -12,6 +12,7 @@ import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import { GraficoMeses } from '@/components/GraficoMeses';
 import { ValorSecreto } from '@/components/painel/ValorSecreto';
+import { Retrato } from '@/components/Retrato';
 
 export const dynamic = 'force-dynamic';
 
@@ -119,7 +120,9 @@ export default async function InicioPage({
     .filter((t) => t.mentoradaIds.length > 0)
     .map((t) => {
       const dela = t.mentoradaIds.map((id) => nomes.get(normalizarId(id))).find(Boolean);
-      return { ...t, mentorada: dela?.nome ?? '', mentoradaId: dela?.id ?? null };
+      // O retrato dela vem junto: a tutora reconhece a mentorada pelo rosto
+      // antes de ler o nome, e é o mesmo retrato da lista ao lado.
+      return { ...t, mentorada: dela?.nome ?? '', mentoradaId: dela?.id ?? null, foto: dela?.foto ?? null };
     });
 
   // Sessão cuja data já passou e que ninguém fechou não é "próxima": ela sai da
@@ -357,13 +360,24 @@ function Vazio({ children }: { children: React.ReactNode }) {
 function Agendada({
   tutoria,
 }: {
-  tutoria: { sessao: string; status: string; corStatus: string; data: string | null; mentorada: string; mentoradaId: string | null };
+  tutoria: {
+    sessao: string;
+    status: string;
+    corStatus: string;
+    data: string | null;
+    mentorada: string;
+    mentoradaId: string | null;
+    foto: string | null;
+  };
 }) {
   const miolo = (
     <>
       <span className="w-24 shrink-0 text-sm tabular-nums">
         {tutoria.data ? tutoria.data.slice(0, 10).split('-').reverse().join('/') : 'sem data'}
       </span>
+      {tutoria.mentorada ? (
+        <Retrato nome={tutoria.mentorada} foto={tutoria.foto} tamanho="size-7" />
+      ) : null}
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{tutoria.mentorada || tutoria.sessao}</span>
         {tutoria.mentorada ? <span className="block text-xs text-texto-suave">{tutoria.sessao}</span> : null}

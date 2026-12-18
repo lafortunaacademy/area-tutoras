@@ -5,12 +5,22 @@ import Link from 'next/link';
 import { Loader2, Pencil, X } from 'lucide-react';
 import type { BlocoSimples } from '@/lib/notion/blocks';
 import { BlocosNotion } from './BlocosNotion';
+import { FotoDaTutora } from './area-mentorada/FotoDaTutora';
+
+/**
+ * Uma célula é texto, ou uma tutora: aí ela sai com a foto na frente do nome,
+ * que é como a tutora é reconhecida no resto do app. Sem id a foto não existe,
+ * então quem monta a linha passa o id junto.
+ */
+export type Celula = string | { id: string; nome: string };
+
+const comoTexto = (c: Celula) => (typeof c === 'string' ? c : c.nome);
 
 export type LinhaTabela = {
   id: string;
   /** Título mostrado no card ao abrir. */
   titulo: string;
-  celulas: string[];
+  celulas: Celula[];
   /** Presente só quando esta tutora pode editar o registro. */
   editarHref?: string;
 };
@@ -72,9 +82,16 @@ export function TabelaNotion({
                     className={`truncate px-4 py-2 whitespace-nowrap ${
                       i === 0 ? 'font-medium' : 'text-texto-suave'
                     }`}
-                    title={valor}
+                    title={comoTexto(valor)}
                   >
-                    {valor}
+                    {typeof valor === 'string' ? (
+                      valor
+                    ) : valor.nome ? (
+                      <span className="flex items-center gap-1.5">
+                        <FotoDaTutora id={valor.id} nome={valor.nome} tamanho="size-5" />
+                        {valor.nome}
+                      </span>
+                    ) : null}
                   </td>
                 ))}
               </tr>
@@ -151,7 +168,7 @@ function Card({
           <div className="min-w-0 flex-1">
             <p className="display text-lg leading-tight">{linha.titulo}</p>
             <p className="mt-1 text-xs text-texto-suave">
-              {linha.celulas.filter(Boolean).join(' · ')}
+              {linha.celulas.map(comoTexto).filter(Boolean).join(' · ')}
             </p>
           </div>
           <button

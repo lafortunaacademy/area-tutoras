@@ -50,6 +50,8 @@ export type ItemBriefing = {
   data: string;
   /** Para qual tutora o briefing foi escrito. */
   tutora: string;
+  /** A página dela na base Tutoras, para a foto sair na frente do nome. */
+  tutoraId: string;
 };
 
 export type ItemHandsoff = {
@@ -58,6 +60,8 @@ export type ItemHandsoff = {
   dataSessao: string;
   /** Quem escreveu. Vem da relation, não do título — o título é editável à mão. */
   tutora: string;
+  /** A página dela na base Tutoras, para a foto sair na frente do nome. */
+  tutoraId: string;
   /** Escrito pela tutora logada, e portanto editável por ela. */
   minha: boolean;
   url: string;
@@ -242,6 +246,7 @@ export async function briefings(
       relationIds(p, BRIEFINGS.paraATutora)
         .map((id) => nomes.get(id))
         .find(Boolean) ?? '',
+    tutoraId: relationIds(p, BRIEFINGS.paraATutora).find((id) => nomes.get(id)) ?? '',
   }));
 }
 
@@ -271,6 +276,7 @@ export async function handsoffs(
       relationIds(p, HANDSOFF.feitoPelaTutora)
         .map((id) => nomes.get(id))
         .find(Boolean) ?? '',
+    tutoraId: relationIds(p, HANDSOFF.feitoPelaTutora).find((id) => nomes.get(id)) ?? '',
     // Sem página na base Tutoras, nenhum registro é "meu": quem administra lê
     // o que as tutoras escreveram, não assina por elas.
     minha: Boolean(tutoraPageId) &&

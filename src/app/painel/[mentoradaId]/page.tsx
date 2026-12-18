@@ -108,9 +108,28 @@ export default async function MentoradaPage({
   const quando = (s: { dataRealizada: string | null; dataPrevista: string | null }) =>
     s.dataRealizada ?? s.dataPrevista ?? '';
 
+  /**
+   * A ordem da lista é a ordem do trabalho da tutora.
+   *
+   * Em cima o que ainda vai acontecer, da próxima para a mais distante, porque
+   * é disso que ela precisa hoje. Logo abaixo o que ainda não tem data: está
+   * pendente do mesmo jeito, e no fim da lista ninguém marcava. Embaixo de
+   * tudo o que já foi realizado, da mais recente para a mais antiga, que é
+   * histórico e se consulta de vez em quando.
+   */
+  const ordem = (s: { status: string; dataRealizada: string | null; dataPrevista: string | null }) => {
+    if (s.status === TUTORIA_REALIZADA) return 2;
+    return s.dataPrevista ? 0 : 1;
+  };
+
   const tutoriasDoCiclo = (dasSessoes?.sessoes ?? [])
     .filter((s) => s.ciclo === ciclo && ehTutoria(s))
-    .sort((a, b) => quando(a).localeCompare(quando(b)));
+    .sort((a, b) => {
+      const grupo = ordem(a) - ordem(b);
+      if (grupo !== 0) return grupo;
+      // Realizadas: da mais recente para trás. O resto: da mais próxima em diante.
+      return ordem(a) === 2 ? quando(b).localeCompare(quando(a)) : quando(a).localeCompare(quando(b));
+    });
 
   const sessoesPorPilar = tutorias
     ? await sessoesDosPilares(
@@ -184,7 +203,7 @@ export default async function MentoradaPage({
           linhas={brief.map((b) => ({
             id: b.id,
             titulo: b.titulo,
-            celulas: [b.data, b.titulo, b.tutora],
+            celulas: [b.data, b.titulo, { id: b.tutoraId, nome: b.tutora }],
           }))}
         />
       </Secao>
@@ -217,7 +236,7 @@ export default async function MentoradaPage({
           linhas={hands.map((h) => ({
             id: h.id,
             titulo: h.titulo,
-            celulas: [h.titulo, h.tutora, h.dataSessao],
+            celulas: [h.titulo, { id: h.tutoraId, nome: h.tutora }, h.dataSessao],
             editarHref:
               h.minha && !sessao.verComo
                 ? `/painel/${mentorada.id}/hands-off/${h.id}/editar`
