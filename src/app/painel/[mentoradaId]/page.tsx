@@ -13,7 +13,7 @@ import { projetosDaMentorada } from '@/lib/notion/projetos';
 import { tarefasDaMentorada } from '@/lib/notion/tarefas';
 import { mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
 import { normalizarId } from '@/lib/notion/carteira';
-import { tutorasDoProjeto } from '@/app/mentoradas/[mentoradaId]/secoes';
+import { periodo, tutorasDoProjeto } from '@/app/mentoradas/[mentoradaId]/secoes';
 import { nomesDasTutoras } from '@/lib/notion/tutora';
 import { TUTORIA_REALIZADA } from '@/lib/notion/config';
 import { ProjetosDaCliente } from '@/components/painel/ProjetosDaCliente';
@@ -88,6 +88,7 @@ export default async function MentoradaPage({
     area: p.area,
     status: p.status,
     corStatus: p.corStatus,
+    periodo: p.inicio ? periodo(p.inicio, p.fim) : '',
     tutoras: tutorasDoProjeto(nomes, p.tutoraIds),
     realizadas: (dasSessoes?.sessoes ?? []).filter(
       (s) => mesmoId(s.projetoId ?? null, p.id) && s.status === TUTORIA_REALIZADA,
@@ -165,6 +166,8 @@ export default async function MentoradaPage({
             projetos={projetosComTarefas}
             soltas={tarefasSoltas}
             areas={Array.isArray(areasDoMapa) ? areasDoMapa : []}
+            // No "ver como" nada é gravado em nome da tutora.
+            podeAdicionar={!sessao.verComo}
           />
         )}
       </Secao>

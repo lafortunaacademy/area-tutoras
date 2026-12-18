@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
 /** Cria um próximo passo (tarefa) na base de Tarefas da mentorada, de dentro de uma tutoria. */
 export async function POST(request: NextRequest) {
   const corpo = (await request.json().catch(() => null)) as
-    | { mentorada?: string; tarefa?: string; prazo?: string; observacoes?: string }
+    | { mentorada?: string; tarefa?: string; prazo?: string; observacoes?: string; projeto?: string }
     | null;
   const tarefa = corpo?.tarefa?.trim().slice(0, 2000);
   if (!corpo?.mentorada || !tarefa) return NextResponse.json({ erro: 'pedido inválido' }, { status: 400 });
@@ -58,6 +58,8 @@ export async function POST(request: NextRequest) {
       tarefa,
       prazo,
       observacoes: (corpo.observacoes ?? '').trim().slice(0, 2000),
+      // A tutora adiciona de dentro de um projeto: a tarefa nasce ligada a ele.
+      projetoId: corpo.projeto ? normalizarId(corpo.projeto) : null,
     });
     if (!criada) return NextResponse.json({ erro: 'sem base de tarefas' }, { status: 404 });
     return NextResponse.json({

@@ -32,21 +32,41 @@ export function ProjetosDaCliente({
   projetos,
   soltas,
   areas = [],
+  podeAdicionar = false,
 }: {
   mentoradaId: string;
   projetos: ProjetoComTarefas[];
   /** O que não pertence a projeto nenhum. Não some: fica num grupo no fim. */
   soltas: TarefaNaTela[];
   areas?: { nome: string }[];
+  /** A tutora escreve na base da cliente. Falso no "ver como", que não grava nada. */
+  podeAdicionar?: boolean;
 }) {
   const [aberto, setAberto] = useState<string | null>(null);
   const [soltasAbertas, setSoltasAbertas] = useState(false);
+  // As tarefas criadas agora, por projeto. Entram na lista na hora: buscar
+  // tudo de novo no controle custaria segundos para mostrar uma linha.
+  const [novas, setNovas] = useState<Record<string, TarefaNaTela[]>>({});
+
+  /** Cria a tarefa já ligada ao projeto aberto. */
+  const adicionar = (projetoId: string) => async (nova: { tarefa: string; prazo: string; observacoes: string }) => {
+    const resposta = await fetch('/api/tutorias/tarefas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mentorada: mentoradaId, projeto: projetoId, ...nova }),
+    });
+    if (!resposta.ok) return false;
+    const { tarefa } = (await resposta.json()) as { tarefa: TarefaNaTela };
+    setNovas((atual) => ({ ...atual, [projetoId]: [...(atual[projetoId] ?? []), tarefa] }));
+    return true;
+  };
 
   if (projetos.length === 0 && soltas.length === 0) {
     return <p className="py-6 text-center text-sm text-texto-suave">Nenhum projeto por aqui ainda.</p>;
   }
 
   const escolhido = projetos.find((p) => p.id === aberto) ?? null;
+  const tarefasDoAberto = escolhido ? [...escolhido.tarefas, ...(novas[escolhido.id] ?? [])] : [];
 
   const escolher = (id: string) => {
     setSoltasAbertas(false);
@@ -55,14 +75,28 @@ export function ProjetosDaCliente({
 
   return (
     <div>
-      <Projetos projetos={projetos} areas={areas} aoEscolher={escolher} escolhido={aberto} />
+      <Projetos
+        projetos={projetos}
+        areas={areas}
+        aoEscolher={escolher}
+        escolhido={aberto}
+        rodape="periodo"
+      />
 
       {escolhido ? (
-        <Painel titulo={escolhido.nome} quantas={escolhido.tarefas.length}>
-          {escolhido.tarefas.length === 0 ? (
+        <Painel titulo={escolhido.nome} quantas={tarefasDoAberto.length}>
+          {tarefasDoAberto.length === 0 && !podeAdicionar ? (
             <p className="py-2 text-sm text-texto-suave">Nenhuma tarefa neste projeto.</p>
           ) : (
-            <Tarefas mentoradaId={mentoradaId} tarefas={escolhido.tarefas} somenteLeitura semBotaoAdicionar />
+            <Tarefas
+              mentoradaId={mentoradaId}
+              tarefas={tarefasDoAberto}
+              // Marcar como feita é da cliente; a tutora acrescenta o que
+              // combinaram na sessão e deixa o feito para quem faz.
+              somenteLeitura
+              semBotaoAdicionar={!podeAdicionar}
+              adicionarEmLinha={podeAdicionar ? adicionar(escolhido.id) : undefined}
+            />
           )}
         </Painel>
       ) : null}

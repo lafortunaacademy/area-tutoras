@@ -4,6 +4,8 @@ import { tintaDaArea } from '@/lib/coresDasAreas';
 
 export type ProjetoNaTela = {
   id: string;
+  /** "01/11 a 20/12". Só usado onde o rodapé do cartão é o período. */
+  periodo?: string;
   nome: string;
   area: string;
   status: string;
@@ -26,6 +28,7 @@ export function Projetos({
   areas = [],
   aoEscolher,
   escolhido,
+  rodape = 'tutorias',
 }: {
   projetos: ProjetoNaTela[];
   /**
@@ -41,6 +44,12 @@ export function Projetos({
   aoEscolher?: (id: string) => void;
   /** O projeto aberto agora, para o cartão dele ficar marcado. */
   escolhido?: string | null;
+  /**
+   * O rodapé do cartão. Para a mentorada é o quanto já andou, que é a resposta
+   * de "como vai o meu projeto". Para a tutora é quando o projeto acontece:
+   * contagem de tutoria ali é conta dela com a La Fortuna, não do projeto.
+   */
+  rodape?: 'tutorias' | 'periodo';
 }) {
   if (projetos.length === 0) {
     return <p className="py-6 text-center text-sm text-texto-suave">Nenhum projeto em andamento.</p>;
@@ -80,24 +89,32 @@ export function Projetos({
             </ul>
           ) : null}
 
-          {p.planejadas > 0 ? (
-            <div
-              aria-hidden
-              className="mt-3 h-2 overflow-hidden rounded-full bg-superficie-2"
-              role="presentation"
-            >
-              <span
-                className="block h-full rounded-full bg-marca"
-                style={{ width: `${Math.min((p.realizadas / p.planejadas) * 100, 100)}%` }}
-              />
-            </div>
-          ) : null}
+          {rodape === 'tutorias' ? (
+            <>
+              {p.planejadas > 0 ? (
+                <div
+                  aria-hidden
+                  className="mt-3 h-2 overflow-hidden rounded-full bg-superficie-2"
+                  role="presentation"
+                >
+                  <span
+                    className="block h-full rounded-full bg-marca"
+                    style={{ width: `${Math.min((p.realizadas / p.planejadas) * 100, 100)}%` }}
+                  />
+                </div>
+              ) : null}
 
-          <p className="mt-2 text-xs text-texto-suave tabular-nums">
-            {p.planejadas > 0
-              ? `${p.realizadas} de ${p.planejadas} tutorias realizadas`
-              : `${p.realizadas} ${p.realizadas === 1 ? 'tutoria realizada' : 'tutorias realizadas'}`}
-          </p>
+              <p className="mt-2 text-xs text-texto-suave tabular-nums">
+                {p.planejadas > 0
+                  ? `${p.realizadas} de ${p.planejadas} tutorias realizadas`
+                  : `${p.realizadas} ${p.realizadas === 1 ? 'tutoria realizada' : 'tutorias realizadas'}`}
+              </p>
+            </>
+          ) : (
+            <p className="mt-3 text-xs text-texto-suave tabular-nums">
+              {p.periodo || 'Sem período marcado'}
+            </p>
+          )}
           </CorpoDoCartao>
         </li>
       ))}

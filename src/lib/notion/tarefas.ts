@@ -99,7 +99,7 @@ async function ondeEscrever(mentoradaId: string): Promise<{ id: string; central:
 
 export async function criarTarefa(
   mentoradaId: string,
-  dados: { tarefa: string; prazo: string | null; observacoes: string },
+  dados: { tarefa: string; prazo: string | null; observacoes: string; projetoId?: string | null },
 ): Promise<string | null> {
   const onde = await ondeEscrever(mentoradaId);
   if (!onde) return null;
@@ -128,6 +128,10 @@ export async function criarTarefa(
         [TAREFAS.feita]: { checkbox: false },
         ...(onde.central
           ? { [TAREFAS.cliente]: { relation: [{ id: normalizarId(mentoradaId) }] } }
+          : {}),
+        // Só na base central: a antiga, dentro da página da mentorada, não tem projeto.
+        ...(onde.central && dados.projetoId
+          ? { [TAREFAS.projeto]: { relation: [{ id: normalizarId(dados.projetoId) }] } }
           : {}),
       },
     }))();
