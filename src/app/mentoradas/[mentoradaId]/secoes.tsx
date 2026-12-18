@@ -544,9 +544,19 @@ export async function SecaoTarefas({
   );
 }
 
-/** "01/11 a 20/12", ou só o começo quando o projeto não tem fim marcado. */
-export function periodo(inicio: string, fim: string | null): string {
-  const curto = (d: string) => d.slice(0, 10).split('-').reverse().slice(0, 2).join('/');
+/**
+ * "01/11 a 20/12", ou só o começo quando o projeto não tem fim marcado.
+ *
+ * Com `comAno`, "01/11/26 a 20/12/26": na área da tutora o projeto pode ser de
+ * um ciclo antigo, e dia e mês sozinhos não dizem de quando ele é. O ano vai
+ * em dois dígitos porque a linha é pequena e ninguém lê "2026" como outro
+ * século.
+ */
+export function periodo(inicio: string, fim: string | null, comAno = false): string {
+  const curto = (d: string) => {
+    const [ano, mes, dia] = d.slice(0, 10).split('-');
+    return comAno ? `${dia}/${mes}/${ano.slice(2)}` : `${dia}/${mes}`;
+  };
   return fim ? `${curto(inicio)} a ${curto(fim)}` : `a partir de ${curto(inicio)}`;
 }
 

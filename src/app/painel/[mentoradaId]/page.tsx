@@ -88,7 +88,7 @@ export default async function MentoradaPage({
     area: p.area,
     status: p.status,
     corStatus: p.corStatus,
-    periodo: p.inicio ? periodo(p.inicio, p.fim) : '',
+    periodo: p.inicio ? periodo(p.inicio, p.fim, true) : '',
     tutoras: tutorasDoProjeto(nomes, p.tutoraIds),
     realizadas: (dasSessoes?.sessoes ?? []).filter(
       (s) => mesmoId(s.projetoId ?? null, p.id) && s.status === TUTORIA_REALIZADA,
@@ -195,7 +195,7 @@ export default async function MentoradaPage({
           conversa, e empilhadas obrigavam a rolar para comparar. A grade
           estica as duas pela mais alta, então um hands-off novo cresce a
           coluna dos briefings junto, mesmo sem briefing novo. */}
-      <div className="mb-10 grid items-stretch gap-6 xl:grid-cols-2">
+      <div className="grid gap-x-6 xl:mb-10 xl:grid-cols-2 xl:grid-rows-[auto_1fr_auto]">
         <Secao titulo="Briefings" ancora="briefings" emColuna>
           <TabelaNotion
             mentoradaId={mentorada.id}
@@ -317,14 +317,20 @@ function Secao({
   return (
     <section
       id={ancora}
-      className={emColuna ? 'flex h-full scroll-mt-24 flex-col' : 'mb-10 scroll-mt-24'}
+      className={
+        emColuna
+          ? 'mb-10 scroll-mt-24 xl:mb-0 xl:row-span-3 xl:grid xl:grid-rows-subgrid'
+          : 'mb-10 scroll-mt-24'
+      }
     >
       <div className="mb-3 flex items-center justify-between gap-4">
         <h2 className="rotulo text-[12px] text-texto-suave">{titulo}</h2>
         {acao}
       </div>
-      {emColuna ? <div className="flex min-h-0 flex-1 flex-col">{children}</div> : children}
-      {rodape ? <div className="mt-3">{rodape}</div> : null}
+      {emColuna ? <div className="flex min-h-0 flex-col">{children}</div> : children}
+      {/* Na coluna o rodapé existe mesmo vazio: é ele que reserva, nas duas,
+          a altura do botão, e assim os dois quadros ficam do mesmo tamanho. */}
+      {emColuna || rodape ? <div className="mt-3">{rodape}</div> : null}
     </section>
   );
 }
