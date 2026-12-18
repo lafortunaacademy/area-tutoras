@@ -13,7 +13,9 @@ import { projetosDaMentorada } from '@/lib/notion/projetos';
 import { tarefasDaMentorada } from '@/lib/notion/tarefas';
 import { mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
 import { normalizarId } from '@/lib/notion/carteira';
-import { periodo } from '@/app/mentoradas/[mentoradaId]/secoes';
+import { tutorasDoProjeto } from '@/app/mentoradas/[mentoradaId]/secoes';
+import { nomesDasTutoras } from '@/lib/notion/tutora';
+import { TUTORIA_REALIZADA } from '@/lib/notion/config';
 import { ProjetosDaCliente } from '@/components/painel/ProjetosDaCliente';
 import { PilaresDeTutoria } from '@/components/area-mentorada/PilaresDeTutoria';
 import { sessoesDosPilares, sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
@@ -42,7 +44,7 @@ export default async function MentoradaPage({
 
   // Só as listagens são carregadas aqui — o conteúdo de cada item fica para
   // quando a tutora expandir aquele item.
-  const [mapa, plano, brief, hands, tutorias, projetos, tarefas, areasDoMapa] = await Promise.all([
+  const [mapa, plano, brief, hands, tutorias, projetos, tarefas, areasDoMapa, nomes] = await Promise.all([
     mapaDaCliente(mentorada).catch(() => []),
     planejamento(mentorada).catch((e) => e as Error),
     briefings(mentorada, tutoraId).catch(() => []),
@@ -59,7 +61,15 @@ export default async function MentoradaPage({
     tarefasDaMentorada(mentorada.id).catch(() => null),
     // Só para a etiqueta da área sair na cor que ela tem no mapa.
     mapaDoNegocio(mentorada.id).catch(() => []),
+    // Só para a foto e o nome de quem está no projeto.
+    nomesDasTutoras().catch(() => new Map<string, string>()),
   ]);
+
+  // Ciclo mostrado nas tabelas de sessões de cada pilar.
+  const dasSessoes = await sessoesPorCiclo(mentorada).catch(() => null);
+  // Só os ciclos marcados no Notion nas sessões dela viram botão.
+  const todos = ordenarCiclos(dasSessoes?.ciclos ?? []);
+  const ciclo = anoPedido && todos.includes(anoPedido) ? anoPedido : (todos[0] ?? '');
 
   // Os projetos da cliente com as tarefas de cada um. Projeto sem tarefa
   // continua na lista: sumir com ele esconderia o que falta preencher.
@@ -75,20 +85,19 @@ export default async function MentoradaPage({
   const projetosComTarefas = projetos.map((p) => ({
     id: p.id,
     nome: p.nome,
+    area: p.area,
     status: p.status,
     corStatus: p.corStatus,
-    area: p.area,
-    periodo: p.inicio ? periodo(p.inicio, p.fim) : '',
+    tutoras: tutorasDoProjeto(nomes, p.tutoraIds),
+    realizadas: (dasSessoes?.sessoes ?? []).filter(
+      (s) => mesmoId(s.projetoId ?? null, p.id) && s.status === TUTORIA_REALIZADA,
+    ).length,
+    planejadas: p.planejadas,
     tarefas: todasAsTarefas.filter((t) => mesmoId(t.projetoId, p.id)).map(paraTela),
   }));
   const tarefasSoltas = todasAsTarefas
     .filter((t) => !projetos.some((p) => mesmoId(t.projetoId, p.id)))
     .map(paraTela);
-  // Ciclo mostrado nas tabelas de sessões de cada pilar.
-  const dasSessoes = await sessoesPorCiclo(mentorada).catch(() => null);
-  // Só os ciclos marcados no Notion nas sessões dela viram botão.
-  const todos = ordenarCiclos(dasSessoes?.ciclos ?? []);
-  const ciclo = anoPedido && todos.includes(anoPedido) ? anoPedido : (todos[0] ?? '');
 
   // Só as tutorias, da mais antiga para a mais nova: o que é com a Fernanda
   // (check-in, planejamento, call SOS) não é trabalho da tutora.

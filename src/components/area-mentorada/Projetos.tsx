@@ -24,6 +24,8 @@ export type ProjetoNaTela = {
 export function Projetos({
   projetos,
   areas = [],
+  aoEscolher,
+  escolhido,
 }: {
   projetos: ProjetoNaTela[];
   /**
@@ -31,6 +33,14 @@ export function Projetos({
    * na mesma cor que ela tem no mapa.
    */
   areas?: { nome: string }[];
+  /**
+   * Quando existe, o cartão inteiro vira botão: é assim na área da tutora,
+   * onde tocar num projeto abre as tarefas dele logo abaixo da grade. Sem
+   * ela, os cartões são só de ler, como sempre foram para a mentorada.
+   */
+  aoEscolher?: (id: string) => void;
+  /** O projeto aberto agora, para o cartão dele ficar marcado. */
+  escolhido?: string | null;
 }) {
   if (projetos.length === 0) {
     return <p className="py-6 text-center text-sm text-texto-suave">Nenhum projeto em andamento.</p>;
@@ -39,7 +49,16 @@ export function Projetos({
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {projetos.map((p) => (
-        <li key={p.id} className="rounded-xl border border-borda bg-superficie p-4">
+        <li
+          key={p.id}
+          className={`rounded-xl border bg-superficie ${
+            escolhido === p.id ? 'border-marca ring-1 ring-marca' : 'border-borda'
+          } ${aoEscolher ? 'focus-within:border-marca hover:border-marca' : ''}`}
+        >
+          <CorpoDoCartao
+            aoEscolher={aoEscolher ? () => aoEscolher(p.id) : undefined}
+            aberto={escolhido === p.id}
+          >
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h4 className="display text-[17px] leading-snug">{p.nome}</h4>
             {p.status ? <EtiquetaNotion texto={p.status} cor={p.corStatus} /> : null}
@@ -79,9 +98,31 @@ export function Projetos({
               ? `${p.realizadas} de ${p.planejadas} tutorias realizadas`
               : `${p.realizadas} ${p.realizadas === 1 ? 'tutoria realizada' : 'tutorias realizadas'}`}
           </p>
+          </CorpoDoCartao>
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * O miolo do cartão: uma div quando ele é só de ler, um botão quando dá para
+ * abrir. O conteúdo é o mesmo nos dois casos, então ele mora num lugar só.
+ */
+function CorpoDoCartao({
+  aoEscolher,
+  aberto,
+  children,
+}: {
+  aoEscolher?: () => void;
+  aberto: boolean;
+  children: React.ReactNode;
+}) {
+  if (!aoEscolher) return <div className="p-4">{children}</div>;
+  return (
+    <button type="button" onClick={aoEscolher} aria-expanded={aberto} className="w-full p-4 text-left">
+      {children}
+    </button>
   );
 }
 

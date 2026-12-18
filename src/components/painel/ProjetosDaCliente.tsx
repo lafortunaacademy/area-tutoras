@@ -1,10 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronRight, ListChecks } from 'lucide-react';
-import { EtiquetaNotion } from '@/components/EtiquetaNotion';
+import { ListChecks } from 'lucide-react';
+import { Projetos, type ProjetoNaTela } from '@/components/area-mentorada/Projetos';
 import { Tarefas } from '@/components/area-mentorada/Tarefas';
-import { tintaDaArea } from '@/lib/coresDasAreas';
 
 export type TarefaNaTela = {
   id: string;
@@ -14,39 +13,15 @@ export type TarefaNaTela = {
   feita: boolean;
 };
 
-export type ProjetoComTarefas = {
-  id: string;
-  nome: string;
-  status: string;
-  corStatus: string;
-  area: string;
-  /** "01/11 a 20/12", ou vazio quando ninguém marcou o período. */
-  periodo: string;
-  tarefas: TarefaNaTela[];
-};
-
-/** A etiqueta da área sai na mesma cor que ela tem no mapa. */
-function EtiquetaDaArea({ area, areas }: { area: string; areas: { nome: string }[] }) {
-  const tinta = tintaDaArea(areas, area);
-  if (!tinta) return <span className="text-[11.5px] whitespace-nowrap text-texto-suave">{area}</span>;
-  return (
-    <span
-      className="inline-block rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap"
-      style={{
-        background: `var(--${tinta})`,
-        color: `var(--${tinta}-texto)`,
-        borderColor: 'color-mix(in oklab, var(--texto) 10%, transparent)',
-      }}
-    >
-      {area}
-    </span>
-  );
-}
+/** O cartão do projeto, igual ao da área da mentorada, mais as tarefas dele. */
+export type ProjetoComTarefas = ProjetoNaTela & { tarefas: TarefaNaTela[] };
 
 /**
- * Os projetos da cliente na área da tutora, cada um abrindo as tarefas dele.
+ * Os projetos da cliente na área da tutora, nos mesmos cartões que a
+ * mentorada vê, com a foto de quem está envolvido e o quanto já andou.
  *
- * Fechados por padrão: a tutora chega aqui para saber em que a cliente está
+ * Tocar num cartão abre as tarefas daquele projeto logo abaixo da grade. Nada
+ * abre sozinho: a tutora chega aqui para saber em que a cliente está
  * trabalhando, e quinze listas abertas de uma vez respondem outra pergunta.
  * As tarefas vêm todas com a página, então abrir não espera por nada.
  *
@@ -65,75 +40,77 @@ export function ProjetosDaCliente({
   areas?: { nome: string }[];
 }) {
   const [aberto, setAberto] = useState<string | null>(null);
+  const [soltasAbertas, setSoltasAbertas] = useState(false);
 
   if (projetos.length === 0 && soltas.length === 0) {
     return <p className="py-6 text-center text-sm text-texto-suave">Nenhum projeto por aqui ainda.</p>;
   }
 
-  const linha = (
-    id: string,
-    titulo: React.ReactNode,
-    direita: React.ReactNode,
-    tarefas: TarefaNaTela[],
-  ) => {
-    const estaAberto = aberto === id;
-    const feitas = tarefas.filter((t) => t.feita).length;
-    return (
-      <li key={id} className="overflow-hidden rounded-xl border border-borda bg-superficie">
-        <button
-          type="button"
-          onClick={() => setAberto((atual) => (atual === id ? null : id))}
-          aria-expanded={estaAberto}
-          className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-superficie-2"
-        >
-          <ChevronRight
-            aria-hidden
-            size={15}
-            className={`shrink-0 text-texto-suave transition-transform ${estaAberto ? 'rotate-90' : ''}`}
-          />
-          <span className="min-w-0 flex-1">{titulo}</span>
-          <span className="flex shrink-0 items-center gap-3">
-            {direita}
-            <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-texto-suave">
-              <ListChecks aria-hidden size={13} />
-              {tarefas.length === 0 ? 'sem tarefa' : `${feitas} de ${tarefas.length}`}
-            </span>
-          </span>
-        </button>
+  const escolhido = projetos.find((p) => p.id === aberto) ?? null;
 
-        {estaAberto ? (
-          <div className="border-t border-borda px-4 py-3">
-            {tarefas.length === 0 ? (
-              <p className="py-2 text-sm text-texto-suave">Nenhuma tarefa neste projeto.</p>
-            ) : (
-              <Tarefas mentoradaId={mentoradaId} tarefas={tarefas} somenteLeitura semBotaoAdicionar />
-            )}
-          </div>
-        ) : null}
-      </li>
-    );
+  const escolher = (id: string) => {
+    setSoltasAbertas(false);
+    setAberto((atual) => (atual === id ? null : id));
   };
 
   return (
-    <ul className="space-y-2">
-      {projetos.map((p) =>
-        linha(
-          p.id,
-          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="text-sm font-medium">{p.nome}</span>
-            {p.periodo ? <span className="text-xs text-texto-suave">{p.periodo}</span> : null}
-          </span>,
-          <span className="flex items-center gap-2">
-            {p.area ? <EtiquetaDaArea area={p.area} areas={areas} /> : null}
-            {p.status ? <EtiquetaNotion texto={p.status} cor={p.corStatus} /> : null}
-          </span>,
-          p.tarefas,
-        ),
-      )}
+    <div>
+      <Projetos projetos={projetos} areas={areas} aoEscolher={escolher} escolhido={aberto} />
 
-      {soltas.length > 0
-        ? linha('sem-projeto', <span className="text-sm font-medium text-texto-suave">Sem projeto</span>, null, soltas)
-        : null}
-    </ul>
+      {escolhido ? (
+        <Painel titulo={escolhido.nome} quantas={escolhido.tarefas.length}>
+          {escolhido.tarefas.length === 0 ? (
+            <p className="py-2 text-sm text-texto-suave">Nenhuma tarefa neste projeto.</p>
+          ) : (
+            <Tarefas mentoradaId={mentoradaId} tarefas={escolhido.tarefas} somenteLeitura semBotaoAdicionar />
+          )}
+        </Painel>
+      ) : null}
+
+      {soltas.length > 0 ? (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setAberto(null);
+              setSoltasAbertas((v) => !v);
+            }}
+            aria-expanded={soltasAbertas}
+            className="mt-3 text-sm text-texto-suave underline underline-offset-2 hover:text-texto"
+          >
+            {soltas.length} {soltas.length === 1 ? 'tarefa fora de projeto' : 'tarefas fora de projeto'}
+          </button>
+          {soltasAbertas ? (
+            <Painel titulo="Sem projeto" quantas={soltas.length}>
+              <Tarefas mentoradaId={mentoradaId} tarefas={soltas} somenteLeitura semBotaoAdicionar />
+            </Painel>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** A gaveta que abre embaixo da grade, com as tarefas do que foi escolhido. */
+function Painel({
+  titulo,
+  quantas,
+  children,
+}: {
+  titulo: string;
+  quantas: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mt-3 rounded-xl border border-marca bg-superficie p-4">
+      <p className="mb-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <span className="rotulo text-[12px] text-destaque">{titulo}</span>
+        <span className="inline-flex items-center gap-1.5 text-xs text-texto-suave">
+          <ListChecks aria-hidden size={13} />
+          {quantas === 0 ? 'sem tarefa' : `${quantas} ${quantas === 1 ? 'tarefa' : 'tarefas'}`}
+        </span>
+      </p>
+      {children}
+    </div>
   );
 }
