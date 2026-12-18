@@ -11,6 +11,7 @@ import { Etiqueta } from '@/components/Etiqueta';
 import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import { GraficoMeses } from '@/components/GraficoMeses';
+import { ValorSecreto } from '@/components/painel/ValorSecreto';
 
 export const dynamic = 'force-dynamic';
 
@@ -228,8 +229,8 @@ export default async function InicioPage({
         {tutoraId === null ? (
           <Numero rotulo="Tutoras atendendo" valor={String(porTutora.length)} nota={`com tutoria em ${ano}`} />
         ) : null}
-        {total !== null ? <Numero rotulo={`Recebido em ${ano}`} valor={emReais(total)} nota={janelaDoRecebido} /> : null}
-        {aReceber ? <Numero rotulo={`A receber em ${mesQueVem}`} valor={aReceber} nota="das sessões deste mês" /> : null}
+        {total !== null ? <Numero rotulo={`Recebido em ${ano}`} valor={emReais(total)} nota={janelaDoRecebido} dinheiro /> : null}
+        {aReceber ? <Numero rotulo={`A receber em ${mesQueVem}`} valor={aReceber} nota="das sessões deste mês" dinheiro /> : null}
 
         {porProduto.length > 0 ? (
           <div className="rounded-xl border border-borda bg-superficie p-5 sm:col-span-2 xl:col-span-1">
@@ -301,11 +302,26 @@ export default async function InicioPage({
   );
 }
 
-function Numero({ rotulo, valor, nota }: { rotulo: string; valor: string; nota?: string }) {
+function Numero({
+  rotulo,
+  valor,
+  nota,
+  dinheiro = false,
+}: {
+  rotulo: string;
+  valor: string;
+  nota?: string;
+  /** Valor em dinheiro: entra escondido e só aparece se ela tocar no olho. */
+  dinheiro?: boolean;
+}) {
   return (
     <div className="rounded-xl border border-borda bg-superficie p-5">
       <p className="rotulo text-[11px] text-destaque">{rotulo}</p>
-      <p className="display mt-2 text-3xl leading-none">{valor}</p>
+      {dinheiro ? (
+        <ValorSecreto valor={valor} />
+      ) : (
+        <p className="display mt-2 text-3xl leading-none">{valor}</p>
+      )}
       {nota ? <p className="mt-2 text-xs text-texto-suave">{nota}</p> : null}
     </div>
   );

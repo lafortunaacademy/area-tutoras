@@ -110,8 +110,7 @@ function mentoriaDa(p: NotionPage, mapa: Map<string, string>): string {
  * guardado é a lista enxuta, não a página crua do Notion, que é grande demais
  * para caber no cache.
  */
-const realizadasGuardadas = guardado('tutorias-realizadas', async (): Promise<Tutoria[]> => {
-  const [linhas, mentorias] = await Promise.all([todasRealizadas(), mentoriaPorMentorada()]);
+function enxugarRealizadas(linhas: NotionPage[], mentorias: Map<string, string>): Tutoria[] {
   return linhas
     .map((p) => ({
       id: p.id,
@@ -124,15 +123,44 @@ const realizadasGuardadas = guardado('tutorias-realizadas', async (): Promise<Tu
       mentoria: mentoriaDa(p, mentorias),
     }))
     .sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''));
+}
+
+const realizadasGuardadas = guardado('tutorias-realizadas', async (): Promise<Tutoria[]> => {
+  const [linhas, mentorias] = await Promise.all([todasRealizadas(), mentoriaPorMentorada()]);
+  return enxugarRealizadas(linhas, mentorias);
 });
+
+/**
+ * As realizadas de uma tutora só, recortadas no próprio controle.
+ *
+ * Trazer as novecentas linhas para filtrar aqui custava nove idas e cinco
+ * segundos antes de desenhar qualquer coisa. O controle sabe fazer esse
+ * recorte: para a maioria das tutoras sobra menos de uma página, uma ida só.
+ */
+const realizadasDaTutora = (tutoraPageId: string) =>
+  guardado(`tutorias-realizadas:${tutoraPageId}`, async (): Promise<Tutoria[]> => {
+    const dbId = await resolverDatabaseId('tutorias');
+    const [linhas, mentorias] = await Promise.all([
+      queryDatabase(dbId, {
+        filter: {
+          and: [
+            { property: TUTORIA.status, status: { equals: TUTORIA_REALIZADA } },
+            { property: TUTORIA.tutoras, relation: { contains: tutoraPageId } },
+          ],
+        },
+        limite: 2000,
+      }),
+      mentoriaPorMentorada(),
+    ]);
+    return enxugarRealizadas(linhas, mentorias);
+  })();
 
 /** As sessões realizadas dela, pela relation `Tutoras`. */
 export async function tutoriasDaTutora(tutoraPageId: string | null): Promise<Tutoria[]> {
-  const todas = await realizadasGuardadas();
   // Sem página na base Tutoras não há recorte possível: quem administra e não
   // dá tutoria vê o controle inteiro, que é o que ela precisa acompanhar.
-  if (tutoraPageId === null) return todas;
-  return todas.filter((t) => t.tutoraIds.includes(tutoraPageId));
+  if (tutoraPageId === null) return realizadasGuardadas();
+  return realizadasDaTutora(tutoraPageId);
 }
 
 /** A tutora logada tem usuário do Notion reconhecido? */

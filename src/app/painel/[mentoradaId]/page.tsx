@@ -9,6 +9,12 @@ import { ObjetivosPorAno } from '@/components/TabelaObjetivos';
 import { MapaDaCliente } from '@/components/MapaDaCliente';
 import { TabelaNotion } from '@/components/TabelaNotion';
 import { pilaresDaMentorada } from '@/lib/notion/pilares';
+import { projetosDaMentorada } from '@/lib/notion/projetos';
+import { tarefasDaMentorada } from '@/lib/notion/tarefas';
+import { mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
+import { normalizarId } from '@/lib/notion/carteira';
+import { periodo } from '@/app/mentoradas/[mentoradaId]/secoes';
+import { ProjetosDaCliente } from '@/components/painel/ProjetosDaCliente';
 import { PilaresDeTutoria } from '@/components/area-mentorada/PilaresDeTutoria';
 import { sessoesDosPilares, sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
 import { ordenarCiclos } from '@/lib/notion/config';
@@ -36,7 +42,7 @@ export default async function MentoradaPage({
 
   // Só as listagens são carregadas aqui — o conteúdo de cada item fica para
   // quando a tutora expandir aquele item.
-  const [mapa, plano, brief, hands, tutorias] = await Promise.all([
+  const [mapa, plano, brief, hands, tutorias, projetos, tarefas, areasDoMapa] = await Promise.all([
     mapaDaCliente(mentorada).catch(() => []),
     planejamento(mentorada).catch((e) => e as Error),
     briefings(mentorada, tutoraId).catch(() => []),
@@ -49,7 +55,35 @@ export default async function MentoradaPage({
           .filter((p) => p.tutorias.length) ?? null,
       )
       .catch(() => null),
+    projetosDaMentorada(mentorada.id).catch(() => []),
+    tarefasDaMentorada(mentorada.id).catch(() => null),
+    // Só para a etiqueta da área sair na cor que ela tem no mapa.
+    mapaDoNegocio(mentorada.id).catch(() => []),
   ]);
+
+  // Os projetos da cliente com as tarefas de cada um. Projeto sem tarefa
+  // continua na lista: sumir com ele esconderia o que falta preencher.
+  const mesmoId = (a: string | null, b: string) => normalizarId(a ?? '') === normalizarId(b);
+  const todasAsTarefas = tarefas ?? [];
+  const paraTela = (t: (typeof todasAsTarefas)[number]) => ({
+    id: t.id,
+    tarefa: t.tarefa,
+    prazo: t.prazo ? t.prazo.slice(0, 10).split('-').reverse().join('/') : '',
+    observacoes: t.observacoes,
+    feita: t.feita,
+  });
+  const projetosComTarefas = projetos.map((p) => ({
+    id: p.id,
+    nome: p.nome,
+    status: p.status,
+    corStatus: p.corStatus,
+    area: p.area,
+    periodo: p.inicio ? periodo(p.inicio, p.fim) : '',
+    tarefas: todasAsTarefas.filter((t) => mesmoId(t.projetoId, p.id)).map(paraTela),
+  }));
+  const tarefasSoltas = todasAsTarefas
+    .filter((t) => !projetos.some((p) => mesmoId(t.projetoId, p.id)))
+    .map(paraTela);
   // Ciclo mostrado nas tabelas de sessões de cada pilar.
   const dasSessoes = await sessoesPorCiclo(mentorada).catch(() => null);
   // Só os ciclos marcados no Notion nas sessões dela viram botão.
@@ -110,6 +144,19 @@ export default async function MentoradaPage({
           </Vazio>
         ) : (
           <ObjetivosPorAno objetivos={plano} />
+        )}
+      </Secao>
+
+      <Secao titulo="Projetos da cliente" ancora="projetos">
+        {tarefas === null ? (
+          <Vazio>Não consigo carregar as tarefas agora, então os projetos viriam sem elas.</Vazio>
+        ) : (
+          <ProjetosDaCliente
+            mentoradaId={mentorada.id}
+            projetos={projetosComTarefas}
+            soltas={tarefasSoltas}
+            areas={Array.isArray(areasDoMapa) ? areasDoMapa : []}
+          />
         )}
       </Secao>
 
