@@ -330,7 +330,7 @@ function Secao({
       {emColuna ? <div className="flex min-h-0 flex-col">{children}</div> : children}
       {/* Na coluna o rodapé existe mesmo vazio: é ele que reserva, nas duas,
           a altura do botão, e assim os dois quadros ficam do mesmo tamanho. */}
-      {emColuna || rodape ? <div className="mt-3">{rodape}</div> : null}
+      {emColuna || rodape ? <div className="mt-3 flex justify-end">{rodape}</div> : null}
     </section>
   );
 }
