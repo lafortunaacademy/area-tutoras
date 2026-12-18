@@ -219,7 +219,7 @@ export default async function MentoradaPage({
           titulo="Hands-off"
           ancora="hands-off"
           emColuna
-          acao={
+          rodape={
             sessao.verComo ? (
               <span className="text-xs text-texto-suave">preview, só leitura</span>
             ) : (
@@ -293,6 +293,7 @@ function Secao({
   ancora,
   acao,
   children,
+  rodape,
   emColuna = false,
 }: {
   titulo: string;
@@ -300,6 +301,12 @@ function Secao({
   ancora?: string;
   acao?: React.ReactNode;
   children: React.ReactNode;
+  /**
+   * O que vai embaixo do conteúdo. Lado a lado, um botão no cabeçalho de uma
+   * das colunas empurra o título dela para baixo e as duas deixam de começar
+   * na mesma linha.
+   */
+  rodape?: React.ReactNode;
   /**
    * Lado a lado com outra seção. Aí ela não leva a margem de baixo (quem põe
    * as duas na grade cuida disso) e estica para a altura da grade, para as
@@ -317,6 +324,7 @@ function Secao({
         {acao}
       </div>
       {emColuna ? <div className="flex min-h-0 flex-1 flex-col">{children}</div> : children}
+      {rodape ? <div className="mt-3">{rodape}</div> : null}
     </section>
   );
 }

@@ -66,14 +66,20 @@ export function TabelaNotion({
 
   return (
     <>
-      <div className={`overflow-auto rounded-xl border border-borda bg-superficie ${altura ?? ''}`}>
-        <table className={`w-full table-fixed text-[14px] ${estreita ? 'min-w-[26rem]' : 'min-w-[36rem]'}`}>
+      <div
+        className={`rounded-xl border border-borda bg-superficie ${
+          // Em meia largura nada rola de lado: a tabela cabe na coluna e o que
+          // não couber numa célula é cortado com reticências.
+          estreita ? 'overflow-hidden' : 'overflow-x-auto'
+        } ${altura ?? ''}`}
+      >
+        <table className={`w-full table-fixed text-[14px] ${estreita ? '' : 'min-w-[36rem]'}`}>
           <thead>
             <tr className="border-b border-borda text-left">
               {colunas.map((c) => (
                 <th
                   key={c.nome}
-                  className={`rotulo px-4 py-2 text-[11px] font-normal whitespace-nowrap text-texto-suave ${c.largura ?? ''}`}
+                  className={`rotulo truncate px-4 py-2 text-[11px] font-normal whitespace-nowrap text-texto-suave ${c.largura ?? ''}`}
                 >
                   {c.nome}
                 </th>
