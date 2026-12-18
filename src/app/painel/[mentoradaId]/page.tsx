@@ -191,59 +191,70 @@ export default async function MentoradaPage({
         )}
       </Secao>
 
-      <Secao titulo="Briefings" ancora="briefings">
-        <TabelaNotion
-          mentoradaId={mentorada.id}
-          vazio="Nenhum briefing para esta mentorada."
-          colunas={[
-            { nome: 'Data', largura: 'w-28' },
-            { nome: 'Briefing' },
-            { nome: 'Para a tutora', largura: 'w-52' },
-          ]}
-          linhas={brief.map((b) => ({
-            id: b.id,
-            titulo: b.titulo,
-            celulas: [b.data, b.titulo, { id: b.tutoraId, nome: b.tutora }],
-          }))}
-        />
-      </Secao>
+      {/* Lado a lado, e do mesmo tamanho: são as duas leituras da mesma
+          conversa, e empilhadas obrigavam a rolar para comparar. A grade
+          estica as duas pela mais alta, então um hands-off novo cresce a
+          coluna dos briefings junto, mesmo sem briefing novo. */}
+      <div className="mb-10 grid items-stretch gap-6 xl:grid-cols-2">
+        <Secao titulo="Briefings" ancora="briefings" emColuna>
+          <TabelaNotion
+            mentoradaId={mentorada.id}
+            vazio="Nenhum briefing para esta mentorada."
+            altura="h-full"
+            estreita
+            colunas={[
+              { nome: 'Data', largura: 'w-28' },
+              { nome: 'Briefing' },
+              { nome: 'Para a tutora', largura: 'w-44' },
+            ]}
+            linhas={brief.map((b) => ({
+              id: b.id,
+              titulo: b.titulo,
+              celulas: [b.data, b.titulo, { id: b.tutoraId, nome: b.tutora }],
+            }))}
+          />
+        </Secao>
 
-      <Secao
-        titulo="Hands-off"
-        ancora="hands-off"
-        acao={
-          sessao.verComo ? (
-            <span className="text-xs text-texto-suave">preview, só leitura</span>
-          ) : (
-            <Link
-              href={`/painel/${mentorada.id}/hands-off/novo`}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-marca px-3 py-1.5 text-xs font-medium text-marca-contraste transition hover:opacity-90"
-            >
-              <Plus aria-hidden size={14} />
-              Novo hands-off
-            </Link>
-          )
-        }
-      >
-        <TabelaNotion
-          mentoradaId={mentorada.id}
-          vazio="Nenhuma sessão registrada ainda."
-          colunas={[
-            { nome: 'Hands-off' },
-            { nome: 'Feito pela tutora', largura: 'w-52' },
-            { nome: 'Data da sessão', largura: 'w-36' },
-          ]}
-          linhas={hands.map((h) => ({
-            id: h.id,
-            titulo: h.titulo,
-            celulas: [h.titulo, { id: h.tutoraId, nome: h.tutora }, h.dataSessao],
-            editarHref:
-              h.minha && !sessao.verComo
-                ? `/painel/${mentorada.id}/hands-off/${h.id}/editar`
-                : undefined,
-          }))}
-        />
-      </Secao>
+        <Secao
+          titulo="Hands-off"
+          ancora="hands-off"
+          emColuna
+          acao={
+            sessao.verComo ? (
+              <span className="text-xs text-texto-suave">preview, só leitura</span>
+            ) : (
+              <Link
+                href={`/painel/${mentorada.id}/hands-off/novo`}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-marca px-3 py-1.5 text-xs font-medium text-marca-contraste transition hover:opacity-90"
+              >
+                <Plus aria-hidden size={14} />
+                Novo hands-off
+              </Link>
+            )
+          }
+        >
+          <TabelaNotion
+            mentoradaId={mentorada.id}
+            vazio="Nenhuma sessão registrada ainda."
+            altura="h-full"
+            estreita
+            colunas={[
+              { nome: 'Hands-off' },
+              { nome: 'Feito pela tutora', largura: 'w-44' },
+              { nome: 'Data da sessão', largura: 'w-28' },
+            ]}
+            linhas={hands.map((h) => ({
+              id: h.id,
+              titulo: h.titulo,
+              celulas: [h.titulo, { id: h.tutoraId, nome: h.tutora }, h.dataSessao],
+              editarHref:
+                h.minha && !sessao.verComo
+                  ? `/painel/${mentorada.id}/hands-off/${h.id}/editar`
+                  : undefined,
+            }))}
+          />
+        </Secao>
+      </div>
 
       {/* As tutorias do ciclo, abertas: é dentro delas que a tutora registra o
           que fez, anexa o material e lê a pré-sessão respondida. Antes esta
@@ -282,20 +293,30 @@ function Secao({
   ancora,
   acao,
   children,
+  emColuna = false,
 }: {
   titulo: string;
   /** id da seção, para o menu lateral levar até ela. */
   ancora?: string;
   acao?: React.ReactNode;
   children: React.ReactNode;
+  /**
+   * Lado a lado com outra seção. Aí ela não leva a margem de baixo (quem põe
+   * as duas na grade cuida disso) e estica para a altura da grade, para as
+   * duas colunas terminarem juntas por mais que uma cresça.
+   */
+  emColuna?: boolean;
 }) {
   return (
-    <section id={ancora} className="mb-10 scroll-mt-24">
+    <section
+      id={ancora}
+      className={emColuna ? 'flex h-full scroll-mt-24 flex-col' : 'mb-10 scroll-mt-24'}
+    >
       <div className="mb-3 flex items-center justify-between gap-4">
         <h2 className="rotulo text-[12px] text-texto-suave">{titulo}</h2>
         {acao}
       </div>
-      {children}
+      {emColuna ? <div className="flex min-h-0 flex-1 flex-col">{children}</div> : children}
     </section>
   );
 }

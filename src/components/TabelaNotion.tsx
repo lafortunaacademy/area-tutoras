@@ -37,17 +37,28 @@ export function TabelaNotion({
   linhas,
   mentoradaId,
   vazio,
+  altura,
+  estreita = false,
 }: {
   colunas: { nome: string; largura?: string }[];
   linhas: LinhaTabela[];
   mentoradaId: string;
   vazio: string;
+  /** Classe de altura, para a tabela acompanhar a coluna ao lado dela. */
+  altura?: string;
+  /**
+   * Em meia largura. A largura mínima cai, senão a tabela rola de lado dentro
+   * da própria coluna, que é pior do que um título cortado.
+   */
+  estreita?: boolean;
 }) {
   const [aberta, setAberta] = useState<LinhaTabela | null>(null);
 
   if (linhas.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-borda px-4 py-6 text-center text-sm text-texto-suave">
+      <p
+        className={`flex items-center justify-center rounded-xl border border-dashed border-borda px-4 py-6 text-center text-sm text-texto-suave ${altura ?? ''}`}
+      >
         {vazio}
       </p>
     );
@@ -55,8 +66,8 @@ export function TabelaNotion({
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-borda bg-superficie">
-        <table className="w-full min-w-[36rem] table-fixed text-[14px]">
+      <div className={`overflow-auto rounded-xl border border-borda bg-superficie ${altura ?? ''}`}>
+        <table className={`w-full table-fixed text-[14px] ${estreita ? 'min-w-[26rem]' : 'min-w-[36rem]'}`}>
           <thead>
             <tr className="border-b border-borda text-left">
               {colunas.map((c) => (
