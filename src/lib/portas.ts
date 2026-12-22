@@ -35,6 +35,20 @@ export function portaDoHost(host: string | null): Porta | null {
   return (Object.keys(ENDERECO) as Porta[]).find((p) => ENDERECO[p] === limpo) ?? null;
 }
 
+/**
+ * O mesmo endereço, trocado para a porta das clientes.
+ *
+ * Quem copia o link de um formulário é o administrativo, de dentro da porta do
+ * time; quem responde é a mentorada. Colado como sai do navegador, o link
+ * levaria a cliente para uma porta que não é dela.
+ *
+ * Endereço de fora da lista (localhost, um domínio novo) fica como está: em
+ * desenvolvimento, um link trocado apontaria para a produção.
+ */
+export function naPortaDasClientes(origem: string): string {
+  return portaDoHost(origem.replace(/^https?:\/\//, '')) ? `https://${ENDERECO.clientes}` : origem;
+}
+
 /** O endereço completo da porta, já com o e-mail para a pessoa não digitar de novo. */
 export function urlDaPorta(porta: Porta, email?: string): string {
   const url = new URL(`https://${ENDERECO[porta]}/login`);

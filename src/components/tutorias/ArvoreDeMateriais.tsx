@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Check, ChevronRight, Link2 } from 'lucide-react';
 import type { Material } from '@/lib/tutorias/modelo';
+import { naPortaDasClientes } from '@/lib/portas';
 import type { Progresso } from '@/lib/tutorias/respostas';
 import { PainelDoFormulario, prebuscarFormulario } from './PainelDoFormulario';
 import { IconeDoModelo } from './IconeDoModelo';
@@ -95,6 +96,9 @@ function ItemDaArvore({
 /**
  * Copia o link do formulário. É o mesmo para todas as mentoradas: quem abre
  * entra com o próprio e-mail e responde o seu. Só aparece para o administrativo.
+ *
+ * O link sai sempre na porta das clientes, não na porta de quem copiou: quem
+ * responde é a mentorada.
  */
 function CopiarLink({ materialId }: { materialId: string }) {
   const [estado, setEstado] = useState<'parado' | 'copiado' | 'erro'>('parado');
@@ -104,7 +108,7 @@ function CopiarLink({ materialId }: { materialId: string }) {
     e.preventDefault();
     e.stopPropagation();
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/formulario/${materialId}`);
+      await navigator.clipboard.writeText(`${naPortaDasClientes(window.location.origin)}/formulario/${materialId}`);
       setEstado('copiado');
       setTimeout(() => setEstado('parado'), 2500);
     } catch {
