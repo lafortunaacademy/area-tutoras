@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Check, ChevronRight, FileText, Info, Link2, Loader2, Plus, Upload, X } from 'lucide-react';
 import type { SessaoDaLista } from '@/lib/notion/sessoesDaMentorada';
+import { naPortaDasClientes } from '@/lib/portas';
 import type { BlocoSimples } from '@/lib/notion/blocks';
 import { BlocosNotion } from '@/components/BlocosNotion';
 import { EtiquetaNotion } from '@/components/EtiquetaNotion';
@@ -774,7 +775,8 @@ function CopiarLink({
   const copiar = async () => {
     const busca = new URLSearchParams({ sessao: sessaoId, pagina: paginaId });
     if (ciclo) busca.set('ciclo', ciclo);
-    const endereco = `${window.location.origin}/mentoradas/${mentoradaId}?${busca}#sessoes`;
+    // Na porta das clientes, não na de quem copiou: quem abre é a mentorada.
+    const endereco = `${naPortaDasClientes(window.location.origin)}/mentoradas/${mentoradaId}?${busca}#sessoes`;
     await navigator.clipboard.writeText(endereco).catch(() => {});
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2000);
