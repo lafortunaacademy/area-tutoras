@@ -7,6 +7,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { destinoDepoisDoLogin } from '@/lib/session';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { NOME_DA_PORTA, portaDoHost, urlDaPorta, type Porta } from '@/lib/portas';
+import { liberarAcessoDoEmail } from '@/lib/notion/clientes';
 
 export type EstadoLogin = {
   erro?: string;
@@ -37,7 +38,13 @@ export async function enviarMagicLink(
     db.from('mentoradas_acesso').select('id').eq('email', email).eq('ativa', true).maybeSingle(),
   ]);
 
-  if (!tutora && !mentorada) return { enviado: true, email };
+  // Desconhecida aqui ainda pode ser cliente nova: o cadastro do controle é
+  // que diz. Quem tem e-mail no cadastro, área ligada e área no modelo novo
+  // ganha acesso agora, na própria tentativa de entrar, em vez de esperar a
+  // próxima passada do agendamento.
+  const liberadaAgora = !tutora && !mentorada && (await liberarAcessoDoEmail(email).catch(() => false));
+
+  if (!tutora && !mentorada && !liberadaAgora) return { enviado: true, email };
 
   // Cada público tem o seu endereço. Quem bate na porta errada não recebe link
   // por ali: recebe o caminho de casa.

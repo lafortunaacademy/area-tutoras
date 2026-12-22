@@ -151,3 +151,57 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
     semArea: cadastros.filter((c) => c.email && !c.areaId),
   };
 }
+
+/**
+ * Libera uma cliente só, pelo e-mail que ela digitou na porta de entrada.
+ *
+ * O agendamento passa uma vez por dia e varre o cadastro inteiro; este caminho
+ * é para o minuto em que ela tenta entrar. Entre preencher o formulário e
+ * querer ver a área costuma haver bem menos tempo do que isso, e esperar a
+ * próxima passada é a diferença entre "já está lá" e "tenta amanhã".
+ *
+ * As travas são as mesmas da varredura: e-mail no cadastro, área de membros
+ * ligada e área já no modelo novo. Quem não passa nas três continua de fora,
+ * e a porta responde a mesma coisa para todo mundo.
+ *
+ * Devolve `true` quando a cliente passou a ter acesso agora.
+ */
+export async function liberarAcessoDoEmail(email: string): Promise<boolean> {
+  const alvo = email.trim().toLowerCase();
+  if (!alvo) return false;
+
+  const dbId = await resolverDatabaseId('crm');
+  const linhas = await queryDatabase(dbId, {
+    filter: { property: CRM.email, email: { equals: alvo } },
+    limite: 5,
+  }).catch(() => []);
+
+  const cadastro = linhas
+    .map((p) => ({
+      nome: texto(p, CRM.nome) || titulo(p),
+      areaId: relationIds(p, CRM.areaDeMembros).map(normalizarId)[0] ?? null,
+    }))
+    .find((c) => c.areaId);
+
+  if (!cadastro?.areaId) return false;
+
+  const novas = await mentoradasDoModeloNovo().catch(() => null);
+  if (!novas?.some((m) => normalizarId(m.id) === cadastro.areaId)) return false;
+
+  const db = supabaseAdmin();
+  // Já ter acesso não é motivo para criar outro: pode ser um acesso manual com
+  // esse e-mail, e nesse caso quem manda é o que já está lá.
+  const { data: existente } = await db.from('mentoradas_acesso').select('id').eq('email', alvo).maybeSingle();
+  if (existente) return false;
+
+  const { error } = await db
+    .from('mentoradas_acesso')
+    .insert({ email: alvo, nome: cadastro.nome, notion_page_id: cadastro.areaId, ativa: true, origem: 'cadastro' });
+  if (error) {
+    console.error('[clientes] não liberei', alvo, error.message);
+    return false;
+  }
+
+  await criarLogin(alvo);
+  return true;
+}
