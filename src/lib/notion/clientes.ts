@@ -6,6 +6,25 @@ import { CRM } from './config';
 import { mentoradasDoModeloNovo } from './modelo';
 import { normalizarId } from './carteira';
 import { relationIds, texto, titulo } from './props';
+import { hojeEmSaoPaulo } from '@/lib/hoje';
+
+/**
+ * Antes desta data nenhuma cliente é liberada sozinha.
+ *
+ * Decisão do alinhamento de 22/12/2026: as áreas são migradas até o dia 30, mas
+ * nada chega às clientes antes de 4 de janeiro, quando sai a mensagem de
+ * boas-vindas com o mapa e o PDF. A equipe está em recesso até lá, e cliente
+ * que entrasse agora encontraria a área pela metade, sem ninguém para
+ * responder.
+ *
+ * A trava é só da liberação automática: o Administrativo continua liberando à
+ * mão quem precisar, uma a uma, como foi com a Camila.
+ *
+ * Passado o dia 4, esta constante não faz mais nada e pode sair.
+ */
+const LIBERAR_SOZINHO_A_PARTIR_DE = '2027-01-04';
+
+const aindaEmRecesso = () => hojeEmSaoPaulo() < LIBERAR_SOZINHO_A_PARTIR_DE;
 
 /**
  * O cadastro das clientes, na base "CRM clientes" do Notion.
@@ -75,6 +94,12 @@ export type ResultadoDosAcessos = {
  */
 export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
   const cadastros = await cadastrosDasClientes();
+
+  // No recesso a varredura só olha: nada é criado, trocado nem tirado. A lista
+  // de "sem área" continua saindo, que é o que serve para preparar a virada.
+  if (aindaEmRecesso()) {
+    return { liberados: [], trocados: [], removidos: [], semArea: cadastros.filter((c) => c.email && !c.areaId) };
+  }
   const doCadastro = cadastros.filter((c) => c.email && c.areaId);
 
   // Só entra quem já está no modelo novo da área de membros.
@@ -168,7 +193,7 @@ export async function liberarAcessosDoCadastro(): Promise<ResultadoDosAcessos> {
  */
 export async function liberarAcessoDoEmail(email: string): Promise<boolean> {
   const alvo = email.trim().toLowerCase();
-  if (!alvo) return false;
+  if (!alvo || aindaEmRecesso()) return false;
 
   const dbId = await resolverDatabaseId('crm');
   const linhas = await queryDatabase(dbId, {
