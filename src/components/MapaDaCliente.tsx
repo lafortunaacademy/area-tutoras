@@ -5,8 +5,12 @@ import type { ItemMapa } from '@/lib/notion/mentorada';
  *
  * Retrato à esquerda, dados à direita. Do lado direito os campos se separam em
  * dois ritmos: os curtos (idade, faturamento, tempo de atuação) em duas colunas,
- * porque são de bater o olho; os de texto corrido em largura cheia, porque em
- * meia coluna viram um paredão de três palavras por linha.
+ * porque são de bater o olho; os de texto corrido em cartões, porque é ela quem
+ * escreve e a resposta tanto pode ter três palavras quanto doze linhas.
+ *
+ * Os cartões ficam numa coluna de jornal, não numa grade: em grade, a linha
+ * inteira cresce até a resposta mais comprida e sobra um buraco embaixo de cada
+ * resposta curta. Na coluna, cada cartão começa onde o anterior acabou.
  */
 export function MapaDaCliente({
   item,
@@ -20,8 +24,15 @@ export function MapaDaCliente({
   /** A foto vem de fora: mora na área individual, não na base do mapa. */
   foto: string | null;
 }) {
-  const curtos = item.campos.filter((c) => !c.longo);
-  const longos = item.campos.filter((c) => c.longo);
+  // Curto é a resposta, não o campo. O controle marca "Profissão" como campo
+  // curto, mas quem responde é ela: às vezes cabe numa linha, às vezes vêm seis.
+  // Uma resposta grande no lugar das curtas estoura a faixa de cima e empurra
+  // tudo; medida aqui, ela vai para o cartão dela.
+  const ehLongo = (c: { valor: string; longo: boolean }) =>
+    c.longo || c.valor.length > 110 || c.valor.includes('\n');
+
+  const curtos = item.campos.filter((c) => !ehLongo(c));
+  const longos = item.campos.filter(ehLongo);
 
   return (
     <div className="overflow-hidden rounded-xl border border-borda bg-superficie p-6">
@@ -39,21 +50,83 @@ export function MapaDaCliente({
         ) : null}
       </div>
 
-      {/* Segunda faixa: texto corrido ocupando a largura inteira do card, e não
-          só a coluna da direita — é onde estão as respostas longas. */}
+      {/* Segunda faixa: as respostas longas, cada uma no seu cartão. Duas
+          colunas no máximo: em três, o texto dela fica com quatro palavras por
+          linha e ninguém lê. */}
       {longos.length > 0 ? (
-        <dl
-          className={`grid gap-x-10 gap-y-5 sm:grid-cols-2 xl:grid-cols-3 ${
-            curtos.length > 0 ? 'mt-6 border-t border-borda pt-6' : 'mt-6'
-          }`}
+        <div
+          className={`gap-5 lg:columns-2 ${curtos.length > 0 ? 'mt-6 border-t border-borda pt-6' : 'mt-6'}`}
         >
           {longos.map((c) => (
-            <Campo key={c.nome} nome={c.nome} valor={c.valor} />
+            <CampoLongo key={c.nome} nome={c.nome} valor={c.valor} />
           ))}
-        </dl>
+        </div>
       ) : null}
     </div>
   );
+}
+
+/**
+ * Uma resposta longa, no cartão dela.
+ *
+ * `break-inside-avoid` é o que impede o cartão de ser cortado no meio quando a
+ * coluna acaba: sem ele, metade da resposta aparece embaixo de uma coluna e
+ * metade no alto da outra.
+ */
+function CampoLongo({ nome, valor }: { nome: string; valor: string }) {
+  return (
+    <section className="mb-5 break-inside-avoid rounded-xl bg-fundo px-5 py-4">
+      <h4 className="rotulo text-[11px] [overflow-wrap:anywhere] text-destaque">{nome}</h4>
+      <div className="mt-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
+        {escrito(nome, valor)}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * O texto como ela escreveu, com as listas parecendo listas.
+ *
+ * Ela responde o formulário em tópicos, com bolinha ou travessão no começo da
+ * linha. Jogado como texto corrido, o travessão fica solto na margem e a linha
+ * que vira some no meio das outras. Aqui cada tópico ganha a sua bolinha e o
+ * recuo pendurado, que é o que faz a lista ser lida como lista.
+ */
+function escrito(nome: string, valor: string): React.ReactNode {
+  const linhas = valor.split('\n').map((l) => l.trim());
+  const marcador = /^[•▪◦*\-–—]\s+/;
+  const topicos = linhas.filter((l) => marcador.test(l)).length;
+
+  if (topicos < 2) return <p className="whitespace-pre-line">{conteudo(nome, valor)}</p>;
+
+  const blocos: React.ReactNode[] = [];
+  let lista: string[] = [];
+  const fecharLista = (chave: number) => {
+    if (lista.length === 0) return;
+    blocos.push(
+      <ul key={`l${chave}`} className="ml-1 space-y-1">
+        {lista.map((t, i) => (
+          <li key={i} className="flex gap-2">
+            <span aria-hidden className="mt-[0.45rem] size-1 shrink-0 rounded-full bg-destaque" />
+            <span className="min-w-0">{t}</span>
+          </li>
+        ))}
+      </ul>,
+    );
+    lista = [];
+  };
+
+  linhas.forEach((linha, i) => {
+    if (marcador.test(linha)) {
+      lista.push(linha.replace(marcador, ''));
+      return;
+    }
+    fecharLista(i);
+    if (linha) blocos.push(<p key={`p${i}`}>{linha}</p>);
+  });
+  fecharLista(linhas.length);
+
+  return <div className="space-y-2">{blocos}</div>;
 }
 
 function Campo({ nome, valor }: { nome: string; valor: string }) {
@@ -62,7 +135,9 @@ function Campo({ nome, valor }: { nome: string; valor: string }) {
     // um texto colado) ficava passando por cima da coluna do lado.
     <div className="min-w-0">
       <dt className="rotulo text-[11px] [overflow-wrap:anywhere] text-destaque">{nome}</dt>
-      <dd className="mt-1 text-sm whitespace-pre-line [overflow-wrap:anywhere]">{conteudo(nome, valor)}</dd>
+      <dd className="mt-1 text-sm whitespace-pre-line [overflow-wrap:anywhere]">
+        {conteudo(nome, valor)}
+      </dd>
     </div>
   );
 }

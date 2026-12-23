@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { guardado } from './cache';
+import { guardado, SESSOES } from './cache';
 import { getUser, queryDatabase, type NotionPage } from './client';
 import { resolverDatabaseId } from './resolver';
 import { TUTORIA, TUTORIA_AGENDADA, TUTORIA_REALIZADA } from './config';
@@ -125,10 +125,14 @@ function enxugarRealizadas(linhas: NotionPage[], mentorias: Map<string, string>)
     .sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''));
 }
 
-const realizadasGuardadas = guardado('tutorias-realizadas', async (): Promise<Tutoria[]> => {
-  const [linhas, mentorias] = await Promise.all([todasRealizadas(), mentoriaPorMentorada()]);
-  return enxugarRealizadas(linhas, mentorias);
-});
+const realizadasGuardadas = guardado(
+  'tutorias-realizadas',
+  async (): Promise<Tutoria[]> => {
+    const [linhas, mentorias] = await Promise.all([todasRealizadas(), mentoriaPorMentorada()]);
+    return enxugarRealizadas(linhas, mentorias);
+  },
+  SESSOES,
+);
 
 /**
  * As realizadas de uma tutora só, recortadas no próprio controle.
@@ -138,22 +142,32 @@ const realizadasGuardadas = guardado('tutorias-realizadas', async (): Promise<Tu
  * recorte: para a maioria das tutoras sobra menos de uma página, uma ida só.
  */
 const realizadasDaTutora = (tutoraPageId: string) =>
-  guardado(`tutorias-realizadas:${tutoraPageId}`, async (): Promise<Tutoria[]> => {
-    const dbId = await resolverDatabaseId('tutorias');
-    const [linhas, mentorias] = await Promise.all([
-      queryDatabase(dbId, {
-        filter: {
-          and: [
-            { property: TUTORIA.status, status: { equals: TUTORIA_REALIZADA } },
-            { property: TUTORIA.tutoras, relation: { contains: tutoraPageId } },
-          ],
-        },
-        limite: 2000,
-      }),
-      mentoriaPorMentorada(),
-    ]);
-    return enxugarRealizadas(linhas, mentorias);
-  })();
+  guardado(
+    `tutorias-realizadas:${tutoraPageId}`,
+    async (): Promise<Tutoria[]> => {
+      const dbId = await resolverDatabaseId('tutorias');
+      const [linhas, mentorias] = await Promise.all([
+        queryDatabase(dbId, {
+          filter: {
+            and: [
+              {
+                property: TUTORIA.status,
+                status: { equals: TUTORIA_REALIZADA },
+              },
+              {
+                property: TUTORIA.tutoras,
+                relation: { contains: tutoraPageId },
+              },
+            ],
+          },
+          limite: 2000,
+        }),
+        mentoriaPorMentorada(),
+      ]);
+      return enxugarRealizadas(linhas, mentorias);
+    },
+    SESSOES,
+  )();
 
 /** As sessões realizadas dela, pela relation `Tutoras`. */
 export async function tutoriasDaTutora(tutoraPageId: string | null): Promise<Tutoria[]> {
@@ -182,22 +196,26 @@ const todasAgendadas = cache(async (): Promise<NotionPage[]> => {
  * As sessões agendadas da tutora, da mais próxima para a mais distante. Só o
  * que tem encontro marcado: o que ainda falta agendar não entra.
  */
-const agendadasGuardadas = guardado('tutorias-a-realizar', async (): Promise<TutoriaAgendada[]> => {
-  const [linhas, mentorias] = await Promise.all([todasAgendadas(), mentoriaPorMentorada()]);
-  return linhas
-    .map((p) => ({
-      id: p.id,
-      sessao: texto(p, TUTORIA.sessao),
-      status: texto(p, TUTORIA.status),
-      corStatus: corDaOpcao(p, TUTORIA.status),
-      data: data(p, TUTORIA.dataPrevista),
-      mentoradaIds: relationIds(p, TUTORIA.mentorada),
-      tutoraIds: relationIds(p, TUTORIA.tutoras),
-      tema: texto(p, TUTORIA.tema),
-      mentoria: mentoriaDa(p, mentorias),
-    }))
-    .sort((a, b) => (a.data ?? '9999').localeCompare(b.data ?? '9999'));
-});
+const agendadasGuardadas = guardado(
+  'tutorias-a-realizar',
+  async (): Promise<TutoriaAgendada[]> => {
+    const [linhas, mentorias] = await Promise.all([todasAgendadas(), mentoriaPorMentorada()]);
+    return linhas
+      .map((p) => ({
+        id: p.id,
+        sessao: texto(p, TUTORIA.sessao),
+        status: texto(p, TUTORIA.status),
+        corStatus: corDaOpcao(p, TUTORIA.status),
+        data: data(p, TUTORIA.dataPrevista),
+        mentoradaIds: relationIds(p, TUTORIA.mentorada),
+        tutoraIds: relationIds(p, TUTORIA.tutoras),
+        tema: texto(p, TUTORIA.tema),
+        mentoria: mentoriaDa(p, mentorias),
+      }))
+      .sort((a, b) => (a.data ?? '9999').localeCompare(b.data ?? '9999'));
+  },
+  SESSOES,
+);
 
 export async function proximasDaTutora(tutoraPageId: string | null): Promise<TutoriaAgendada[]> {
   const todas = await agendadasGuardadas();

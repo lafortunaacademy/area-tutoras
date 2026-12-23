@@ -14,9 +14,31 @@ import { unstable_cache } from 'next/cache';
  * porque é ele que precisa refletir o Notion no mesmo segundo.
  */
 
-/** Listas que mudam pouco: nomes, fotos, ciclos. */
+/** Listas que mudam pouco: nomes, fotos, ciclos, o HUB. */
+export const CATALOGO = 5 * 60;
+
+/**
+ * As listas de sessões do controle inteiro.
+ *
+ * Elas alimentam contadores e a agenda, e custam caro: a base passou de mil
+ * linhas, e o Notion entrega cem por vez, então são doze idas em fila, quase
+ * seis segundos. Guardar por dois minutos é o que separa a navegação
+ * instantânea da espera a cada clique; em troca, uma sessão fechada agora pode
+ * demorar até dois minutos para mudar o contador. O conteúdo de cada mentorada
+ * continua lido na hora.
+ */
+export const SESSOES = 2 * 60;
+
+/** @deprecated Era um minuto para tudo; use CATALOGO ou SESSOES. */
 export const MINUTO = 60;
 
-export function guardado<T>(chave: string, fn: () => Promise<T>, segundos: number = MINUTO): () => Promise<T> {
-  return unstable_cache(fn, [chave], { revalidate: segundos, tags: ['notion'] });
+export function guardado<T>(
+  chave: string,
+  fn: () => Promise<T>,
+  segundos: number = CATALOGO,
+): () => Promise<T> {
+  return unstable_cache(fn, [chave], {
+    revalidate: segundos,
+    tags: ['notion'],
+  });
 }

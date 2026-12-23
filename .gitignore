@@ -45,3 +45,6 @@ prototipo.html
 
 # Os PDFs do tutorial da área da cliente: ficam no Downloads dela, não no repositório.
 Area-da-cliente-*.pdf
+
+# O relatório da varredura: tem nome de cliente e sessão, fica só na sua máquina.
+varredura-a-desfazer.md
