@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { CircleDot, Video } from 'lucide-react';
 import { Bloco } from '@/components/area-mentorada/Bloco';
 import { ColunaDoProgresso } from '@/components/area-mentorada/ColunaDoProgresso';
+import { CallsSos } from '@/components/area-mentorada/CallsSos';
 import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
 import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
@@ -103,6 +104,11 @@ export default function PreviaDoProcesso() {
                   }
                 />
               </div>
+              {BANCO.sosTotal > 0 ? (
+                <div className="mt-6">
+                  <CallsSos usadas={BANCO.sosUsados} total={BANCO.sosTotal} />
+                </div>
+              ) : null}
             </section>
           </div>
         </Bloco>

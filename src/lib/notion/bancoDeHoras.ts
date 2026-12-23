@@ -5,7 +5,7 @@ import { MENTORADA, TUTORIA_REALIZADA } from './config';
 import { numero } from './props';
 import { sessoesPorCiclo, type SessaoDaLista } from './sessoesDaMentorada';
 import { nomeCompletoDaArea } from '@/lib/coresDasAreas';
-import { type Produto } from '@/lib/produto';
+import { porQuantidade, SOS_NO_ANO, temSos, type Produto } from '@/lib/produto';
 import { produtoDaMentorada } from './produtoDaCliente';
 
 /**
@@ -15,8 +15,9 @@ import { produtoDaMentorada } from './produtoDaCliente';
  * saldo desce pelo que foi REALIZADO; o que está marcado aparece como
  * reservado, porque ainda pode mudar de tamanho ou não acontecer.
  *
- * A call SOS é a exceção combinada: acontece, é contada, e não tira hora do
- * banco.
+ * A call SOS é a exceção combinada: são quatro no ano, contadas uma a uma e
+ * não pelo relógio, e nenhuma tira hora do banco. Ela é da My Partner, nas
+ * duas versões; na Pronta e na Consultoria não existe.
  */
 const TOTAL_PADRAO = 15;
 
@@ -96,6 +97,12 @@ export type BancoDeHoras = {
   agendadas: number;
   livres: number;
   sosUsados: number;
+  /**
+   * Quantas calls SOS o combinado dá no ano. Zero em quem não tem, e zero nos
+   * ciclos anteriores a 2027, quando a SOS existia mas sem número fechado: ali
+   * vale a contagem do que aconteceu, sem total.
+   */
+  sosTotal: number;
   /** Só no modo 'quantidade'. */
   cotas: Cota[];
   encontros: EncontroAdvisor[];
@@ -232,10 +239,11 @@ export async function bancoDeHoras(mentorada: Mentorada, cicloPedido?: string): 
   const doBanco = encontros.filter((e) => !e.ehSos);
   const usadas = doBanco.filter((e) => e.realizado).reduce((t, e) => t + (e.realizadas ?? 0), 0);
   const agendadas = doBanco.filter((e) => !e.realizado).reduce((t, e) => t + e.previstas, 0);
-  // A Pronta Para Fazer Dinheiro não tem banco de horas em ano nenhum: ali o
+  // A Pronta e a Consultoria não têm banco de horas em ano nenhum: ali o
   // combinado sempre foi a quantidade de sessões com a Fernanda. Nos outros
   // produtos continua valendo a régua do ano do ciclo.
-  const modo = produto === 'ppfd' || anoDoCiclo(encontros) < ANO_DAS_HORAS ? 'quantidade' : 'horas';
+  const modo =
+    porQuantidade(produto) || anoDoCiclo(encontros) < ANO_DAS_HORAS ? 'quantidade' : 'horas';
 
   return {
     modo,
@@ -247,7 +255,13 @@ export async function bancoDeHoras(mentorada: Mentorada, cicloPedido?: string): 
     agendadas,
     livres: Math.max(total - usadas - agendadas, 0),
     sosUsados: encontros.filter((e) => e.ehSos && e.realizado).length,
-    cotas: modo !== 'quantidade' ? [] : produto === 'ppfd' ? cotasDoQueExiste(doBanco) : cotasDoCiclo(encontros),
+    sosTotal: temSos(produto) && modo === 'horas' ? SOS_NO_ANO : 0,
+    cotas:
+      modo !== 'quantidade'
+        ? []
+        : porQuantidade(produto)
+          ? cotasDoQueExiste(doBanco)
+          : cotasDoCiclo(encontros),
     encontros,
   };
 }

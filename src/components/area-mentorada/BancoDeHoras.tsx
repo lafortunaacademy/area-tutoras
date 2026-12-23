@@ -1,4 +1,6 @@
 import { emHoras, type BancoDeHoras as Banco } from '@/lib/notion/bancoDeHoras';
+import { porQuantidade } from '@/lib/produto';
+import { CallsSos } from './CallsSos';
 
 /**
  * Os encontros com a Fernanda no ciclo.
@@ -13,13 +15,7 @@ export function BancoDeHoras({ banco }: { banco: Banco }) {
     <div>
       {banco.modo === 'horas' ? <PorHoras banco={banco} /> : <PorQuantidade banco={banco} />}
 
-      {banco.sosUsados > 0 ? (
-        <p className="mt-3 text-[13px] text-texto-suave">
-          {banco.sosUsados} {banco.sosUsados === 1 ? 'call SOS usada' : 'calls SOS usadas'}. A ligação de 30 minutos
-          é à parte: não ocupa vaga nem desconta do banco.
-        </p>
-      ) : null}
-
+      {banco.sosTotal > 0 ? <CallsSos usadas={banco.sosUsados} total={banco.sosTotal} /> : null}
     </div>
   );
 }
@@ -105,7 +101,7 @@ function PorQuantidade({ banco }: { banco: Banco }) {
   return (
     <div>
       <p className="flex items-baseline justify-between gap-3 text-sm">
-        <span>{banco.produto === 'ppfd' ? 'Sessões com a Fernanda' : 'Encontros com a Fernanda'}</span>
+        <span>{porQuantidade(banco.produto) ? 'Sessões com a Fernanda' : 'Encontros com a Fernanda'}</span>
         <span className="tabular-nums">
           <b>{realizados}</b>
           <span className="text-texto-suave"> de {total}</span>

@@ -7,6 +7,8 @@ import { BarraDeAreas, type ItemDaBarra } from '@/components/BarraDeAreas';
 import { BarraVerComo } from '@/components/BarraVerComo';
 import { Cabecalho } from '@/components/Cabecalho';
 import { SECOES_DA_MENTORADA } from '@/lib/secoesDaArea';
+import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
+import { temHub } from '@/lib/produto';
 import { RolarParaAncora } from '@/components/area-mentorada/RolarParaAncora';
 import { AtalhosNoCelular } from '@/components/area-mentorada/AtalhosNoCelular';
 
@@ -32,9 +34,22 @@ export default async function MentoradasLayout({ children }: { children: React.R
   // A mentorada só enxerga a própria página; o administrativo, todas.
   const mentoradas = visitante.admin ? todas : todas.filter((m) => m.id === visitante.mentoradaId);
 
+  // O produto manda no que a área tem. Na Advisor e na Consultoria não existe
+  // HUB, então a seção sai do menu — e some junto da faixa do celular e da
+  // barra, que leem esta mesma lista.
+  //
+  // Quem administra vê o menu inteiro: ali a barra não é de uma cliente só.
+  const dela = visitante.admin ? null : mentoradas[0];
+  const produto = dela
+    ? await produtoDaMentorada(dela.mentoria, dela.produtoIds).catch(() => 'outro' as const)
+    : null;
+  const comHub = produto === null || temHub(produto);
+
   // Os nomes das tutoras viram os blocos de dentro do HUB, na mesma ordem do
   // mosaico. Cada um abre a página daquela tutora já escolhida.
-  const secoes: SecaoMenu[] = SECOES_DA_MENTORADA.map((sec) =>
+  const secoes: SecaoMenu[] = SECOES_DA_MENTORADA.filter(
+    (sec) => comHub || sec.rota !== 'tutorias',
+  ).map((sec) =>
     sec.rota === 'tutorias'
       ? {
           ...sec,

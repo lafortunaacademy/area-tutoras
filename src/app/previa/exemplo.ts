@@ -245,8 +245,9 @@ function enc(id: string, nome: string, data: string, previstas: number, realizad
 
 export const BANCO = {
   modo: 'horas' as const,
-  // A prévia mostra uma cliente My Partner, que é quem tem banco de horas.
-  produto: 'partner' as const,
+  // A prévia mostra uma cliente My Partner HUB: banco de horas, calls SOS e
+  // HUB de tutoras, que é a área completa.
+  produto: 'partner-hub' as const,
   ciclo: 'Ciclo 2',
   ciclos: ['Ciclo 2', 'Ciclo 1'],
   cotas: [] as Cota[],
@@ -254,7 +255,8 @@ export const BANCO = {
   usadas: 5,
   agendadas: 4,
   livres: 6,
-  sosUsados: 0,
+  sosUsados: 1,
+  sosTotal: 4,
   encontros: [
     enc('e1', 'Planejamento 2026', '2026-06-12', 2, 2),
     enc('e2', 'Check-in 1', '2026-07-24', 1, 1),

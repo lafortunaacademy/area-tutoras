@@ -98,9 +98,16 @@ export function Medidores({
   horas,
   tarefas,
   seletor,
+  comTutorias = true,
 }: {
   mentoradaId: string;
   tutorias: DadosDaTelaInicial['tutorias'];
+  /**
+   * O produto dela tem HUB? Sem tutoria, o anel ficaria em 0/0 dizendo que
+   * falta alguma coisa que nunca foi combinada, então ele sai e os outros dois
+   * dividem a largura.
+   */
+  comTutorias?: boolean;
   horas: DadosDaTelaInicial['horas'];
   /** Quantas tarefas são e quantas já estão feitas. */
   tarefas: { total: number; feitas: number };
@@ -111,19 +118,21 @@ export function Medidores({
   return (
     <Cartao className="flex flex-col justify-center gap-4">
       {seletor ? <div className="flex justify-end">{seletor}</div> : null}
-      <ul className="grid w-full gap-5 sm:grid-cols-3">
-        <li>
-          <Medidor
-            preenchido={tutorias.total > 0 ? (tutorias.feitas / tutorias.total) * 100 : 0}
-            dentro={`${tutorias.feitas}/${tutorias.total}`}
-            rotulo="Tutorias do ciclo"
-            legenda={[
-              `${tutorias.feitas} realizadas`,
-              `${Math.max(tutorias.total - tutorias.feitas, 0)} a realizar`,
-            ]}
-            href={`/mentoradas/${mentoradaId}/processo#sessoes`}
-          />
-        </li>
+      <ul className={`grid w-full gap-5 ${comTutorias ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+        {comTutorias ? (
+          <li>
+            <Medidor
+              preenchido={tutorias.total > 0 ? (tutorias.feitas / tutorias.total) * 100 : 0}
+              dentro={`${tutorias.feitas}/${tutorias.total}`}
+              rotulo="Tutorias do ciclo"
+              legenda={[
+                `${tutorias.feitas} realizadas`,
+                `${Math.max(tutorias.total - tutorias.feitas, 0)} a realizar`,
+              ]}
+              href={`/mentoradas/${mentoradaId}/processo#sessoes`}
+            />
+          </li>
+        ) : null}
         <li>
           <Medidor
             preenchido={horas.usado}
@@ -155,8 +164,11 @@ export function RestoDaTelaInicial({
   projetos,
   tarefasDeExemplo,
   tarefas,
+  comHub = true,
 }: {
   mentoradaId: string;
+  /** O HUB faz parte do produto dela? Muda o convite lá embaixo. */
+  comHub?: boolean;
   encontros: DadosDaTelaInicial['encontros'];
   areas: DadosDaTelaInicial['areas'];
   projetos: DadosDaTelaInicial['projetos'];
@@ -275,7 +287,7 @@ export function RestoDaTelaInicial({
         </Cartao>
       ) : null}
 
-      <Convite hubHref={`/mentoradas/${mentoradaId}/tutorias`} />
+      <Convite hubHref={`/mentoradas/${mentoradaId}/tutorias`} comHub={comHub} />
     </>
   );
 }

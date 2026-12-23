@@ -3,6 +3,8 @@ import { CircleDot, Video } from 'lucide-react';
 import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
+import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
+import { temHub } from '@/lib/produto';
 import { Carregando, SecaoProgresso, SecaoSessoes } from '../secoes';
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +28,10 @@ export default async function ProcessoPage({
   const visitante = await exigirAcessoAMentorada(mentoradaId);
   const { ano: anoPedido } = await searchParams;
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
+  // Sem HUB no produto, o cartão do rodapé vira convite.
+  const produto = await produtoDaMentorada(mentorada.mentoria, mentorada.produtoIds).catch(
+    () => 'outro' as const,
+  );
 
   return (
     <div>
@@ -54,7 +60,7 @@ export default async function ProcessoPage({
 
         {/* Depois de ver o que já aconteceu, o caminho natural é querer marcar
             a próxima: é aqui que o HUB faz falta. */}
-        <Convite hubHref={`/mentoradas/${mentorada.id}/tutorias`} soHub />
+        <Convite hubHref={`/mentoradas/${mentorada.id}/tutorias`} soHub comHub={temHub(produto)} />
       </div>
     </div>
   );

@@ -169,11 +169,20 @@ export function Convite({
   hubHref,
   universoHref,
   soHub = false,
+  comHub = true,
 }: {
   hubHref: string;
   universoHref?: string;
   /** Só o primeiro cartão, na largura inteira: fora da inicial o segundo sobra. */
   soHub?: boolean;
+  /**
+   * O HUB faz parte do produto dela?
+   *
+   * Para quem tem, o cartão é um atalho: "quer começar um projeto novo?". Para
+   * quem não tem (Advisor, Consultoria), ele vira convite — o HUB existe, ela
+   * ainda não faz parte, e a porta fica aberta.
+   */
+  comHub?: boolean;
 }) {
   return (
     <div className={`grid gap-4 ${soHub ? '' : 'lg:grid-cols-2'}`}>
@@ -182,11 +191,17 @@ export function Convite({
         className="group flex flex-wrap items-end justify-between gap-3 rounded-2xl bg-marca p-5 text-marca-contraste transition hover:opacity-95"
       >
         <span>
-          <span className="display block text-xl">Quer começar um projeto novo?</span>
-          <span className="mt-0.5 block text-sm opacity-80">Veja o que cada tutora entrega.</span>
+          <span className="display block text-xl">
+            {comHub ? 'Quer começar um projeto novo?' : 'Conheça o nosso HUB de tutoras'}
+          </span>
+          <span className="mt-0.5 block text-sm opacity-80">
+            {comHub
+              ? 'Veja o que cada tutora entrega.'
+              : 'Você ainda não faz parte do HUB. Veja o que cada tutora entrega.'}
+          </span>
         </span>
         <span className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
-          Hub de tutoras
+          {comHub ? 'Hub de tutoras' : 'Conhecer'}
           <ArrowRight aria-hidden size={15} className="transition group-hover:translate-x-0.5" />
         </span>
       </Link>

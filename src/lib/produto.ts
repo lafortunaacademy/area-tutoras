@@ -1,21 +1,26 @@
 /**
- * Em que produto a cliente está.
+ * Em que produto a cliente está, e o que o produto muda na área dela.
  *
- * O que muda conforme o produto é a régua dos encontros com a Fernanda:
+ * O produto é o gatilho de tudo o que a área mostra:
  *
- * - My Partner: banco de horas. O que ela precisa saber é quanto tempo ainda
- *   tem, porque o combinado é em horas.
- * - Pronta Para Fazer Dinheiro: quantidade. Não existe banco de horas ali, e
- *   escrever horas numa tela dessas seria inventar um combinado que a cliente
- *   nunca teve. Vale a contagem das sessões com a Fernanda.
+ * - My Partner HUB: banco de horas com a Fernanda, as calls SOS e o HUB de
+ *   tutoras. É a área completa, e é como as edições antigas da My Partner
+ *   sempre funcionaram.
+ * - My Partner Advisor: as mesmas horas e as mesmas calls SOS, sem o HUB. Ela
+ *   não tem tutorias; o que tem são os encontros com a Fernanda ao longo do
+ *   ano.
+ * - Pronta Para Fazer Dinheiro: quantidade de sessões, não horas. Nunca houve
+ *   banco de horas ali, e escrever horas numa tela dessas seria inventar um
+ *   combinado que a cliente nunca teve. Tem HUB.
+ * - Consultoria: quantidade, como a Pronta, sem calls SOS e sem HUB.
  *
- * ⚠️ A fonte deveria ser a coluna "Produto" do controle, mas em 15/12/2026 ela
- * está VAZIA nas 72 clientes da base, e nem aparece no esquema que a integração
- * enxerga. Enquanto ninguém a preencher, quem responde é "Mentoria", que é onde
- * a equipe vem escrevendo o produto desde sempre. Quando "Produto" estiver
- * preenchida, é esta função que passa a lê-la.
+ * A fonte é a relação "Produto atual" da área, que aponta para "Produtos La
+ * Fortuna". Enquanto ninguém tiver ligado a cliente ao produto dela, responde
+ * o campo "Mentoria", que é onde a equipe vem escrevendo isso desde sempre — e
+ * que não distingue HUB de Advisor. Por isso a migração precisa ligar o
+ * produto de cada uma: sem o vínculo, uma Advisor continua vendo o HUB.
  */
-export type Produto = 'partner' | 'ppfd' | 'outro';
+export type Produto = 'partner-hub' | 'partner-advisor' | 'ppfd' | 'consultoria' | 'outro';
 
 export function produtoDaCliente(nome: string): Produto {
   const texto = (nome ?? '').toLowerCase();
@@ -24,11 +29,46 @@ export function produtoDaCliente(nome: string): Produto {
   // aparece como "My Partner 2023", "My Partner Sprint | 2026", "My Partner
   // Advisor 2027", "My Partner HUB 2027"; e a outra como "Pronta Para Fazer
   // Dinheiro | 2026", "Pronta Pra Fazer Dinheiro" e "Pronta 2026/2027". Casar
-  // o nome inteiro deixaria metade de fora, então basta "pronta".
+  // o nome inteiro deixaria metade de fora.
   //
+  // A ordem importa: "My Partner Advisor 2027" também tem "my partner" no
+  // nome, e é a palavra mais específica que manda.
+  if (texto.includes('advisor')) return 'partner-advisor';
+  if (texto.includes('consultoria')) return 'consultoria';
+
   // Com as duas ao mesmo tempo vale a My Partner, como já valia no preço da
   // sessão e na cor da capa.
-  if (texto.includes('my partner')) return 'partner';
+  if (texto.includes('my partner')) return 'partner-hub';
   if (texto.includes('pronta')) return 'ppfd';
   return 'outro';
 }
+
+/**
+ * O HUB de tutoras aparece na área dela?
+ *
+ * Quem não tem fica sem a seção no menu e sem a contagem de tutorias, mas
+ * continua vendo o convite para conhecer o HUB: para ela é um convite, não um
+ * atalho para o que já é dela.
+ *
+ * Produto desconhecido ou sem vínculo cai no 'outro', e aí o HUB aparece: é o
+ * que a área sempre mostrou, e esconder uma parte por falta de cadastro seria
+ * pior do que mostrar demais.
+ */
+export const temHub = (produto: Produto): boolean =>
+  produto !== 'partner-advisor' && produto !== 'consultoria';
+
+/** A call SOS é combinado da My Partner, nas duas versões. */
+export const temSos = (produto: Produto): boolean =>
+  produto === 'partner-hub' || produto === 'partner-advisor';
+
+/** Quantas calls SOS ela pode acionar no ano. */
+export const SOS_NO_ANO = 4;
+
+/**
+ * O combinado é por quantidade de sessões, e não por horas?
+ *
+ * Na Pronta e na Consultoria sempre foi assim. Nas My Partner vale a régua do
+ * ano do ciclo, que o banco de horas resolve.
+ */
+export const porQuantidade = (produto: Produto): boolean =>
+  produto === 'ppfd' || produto === 'consultoria';

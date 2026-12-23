@@ -7,6 +7,8 @@ import {
   FolderKanban,
 } from 'lucide-react';
 import type { Mentorada } from '@/lib/notion/carteira';
+import { porQuantidade, temHub } from '@/lib/produto';
+import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
 import { planejamento } from '@/lib/notion/mentorada';
 import { progressoDaMentoria, type TutoriasPorTutora } from '@/lib/notion/jornada';
 import { gestaoDeResultados, type GestaoDeResultados } from '@/lib/notion/gestao';
@@ -34,6 +36,7 @@ import { Bloco } from '@/components/area-mentorada/Bloco';
 import { fatiasPorTipo, montarFatias, type Fatia } from '@/components/area-mentorada/fatias';
 import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
 import { ColunaDoProgresso } from '@/components/area-mentorada/ColunaDoProgresso';
+import { CallsSos } from '@/components/area-mentorada/CallsSos';
 import { anoSelecionado, anosDisponiveis } from '@/components/area-mentorada/financeiro';
 import { LinhaDoTempo } from '@/components/area-mentorada/LinhaDoTempo';
 import { Tarefas } from '@/components/area-mentorada/Tarefas';
@@ -74,7 +77,7 @@ function medidorDaFernanda(banco: Banco | null) {
     const total = banco.cotas.reduce((n, c) => n + c.total, 0);
     const feitos = banco.cotas.reduce((n, c) => n + c.realizados, 0);
     return {
-      rotulo: banco.produto === 'ppfd' ? 'Sessões com a Fernanda' : 'Encontros com a Fernanda',
+      rotulo: porQuantidade(banco.produto) ? 'Sessões com a Fernanda' : 'Encontros com a Fernanda',
       dentro: `${feitos}/${total}`,
       usado: total > 0 ? (feitos / total) * 100 : 0,
       legenda: [`${feitos} realizados`, `${Math.max(total - feitos, 0)} a realizar`] as [string, string],
@@ -140,6 +143,8 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
    * "Reservado" não é "gasto", e a diferença muda a decisão de marcar.
    */
   const porHoras = banco?.modo === 'horas';
+  // Produto sem HUB não tem tutoria: a coluna delas sai da tela inteira.
+  const comTutorias = banco ? temHub(banco.produto) : true;
   const porTipoDaFernanda: Fatia[] = porHoras
     ? [
         { rotulo: 'Usadas', total: banco!.usadas, cor: 'var(--marca)' },
@@ -157,24 +162,34 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
     <Bloco
       icone={CircleDot}
       titulo="Progresso da mentoria"
-      descricao="Quantas tutorias e quantas sessões com a Fernanda já aconteceram neste ciclo, e quantas ainda faltam."
+      descricao={
+        comTutorias
+          ? 'Quantas tutorias e quantas sessões com a Fernanda já aconteceram neste ciclo, e quantas ainda faltam.'
+          : 'Quantas sessões com a Fernanda já aconteceram neste ciclo, e quantas ainda faltam.'
+      }
       acao={<span className="text-xs whitespace-nowrap text-texto-suave">{rotulo(ciclo)}</span>}
     >
       {progresso && fatias ? (
         <>
           {/* Uma coluna por quem conduz. No celular elas empilham, e a tabela
-              de encontros da Fernanda tem a largura toda para si. */}
-          <div className="grid gap-8 lg:grid-cols-2">
-            <section>
-              <ColunaDoProgresso
-                titulo="Tutorias"
-                realizadas={contar(progresso.porTutora.realizadas, false)}
-                aRealizar={contar(progresso.porTutora.aRealizar, false)}
-              />
-              <div className="mt-6">
-                <DonutTutoras rotulo="Por tutora" fatias={porTutora} />
-              </div>
-            </section>
+              de encontros da Fernanda tem a largura toda para si.
+
+              Sem HUB não há coluna de tutorias: na Advisor e na Consultoria a
+              mentoria toda é com a Fernanda, e uma rosca vazia ao lado só
+              diria que falta alguma coisa que nunca foi combinada. */}
+          <div className={`grid gap-8 ${comTutorias ? 'lg:grid-cols-2' : ''}`}>
+            {comTutorias ? (
+              <section>
+                <ColunaDoProgresso
+                  titulo="Tutorias"
+                  realizadas={contar(progresso.porTutora.realizadas, false)}
+                  aRealizar={contar(progresso.porTutora.aRealizar, false)}
+                />
+                <div className="mt-6">
+                  <DonutTutoras rotulo="Por tutora" fatias={porTutora} />
+                </div>
+              </section>
+            ) : null}
 
             <section>
               <ColunaDoProgresso
@@ -191,6 +206,13 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
                   unidade={porHoras ? { singular: 'hora', plural: 'horas', horas: true } : undefined}
                 />
               </div>
+              {/* As calls SOS ficam junto da Fernanda, que é quem atende, e
+                  embaixo da rosca, que é do banco: elas não entram nele. */}
+              {banco && (banco.sosTotal > 0 || banco.sosUsados > 0) ? (
+                <div className="mt-6">
+                  <CallsSos usadas={banco.sosUsados} total={banco.sosTotal} />
+                </div>
+              ) : null}
             </section>
           </div>
         </>
@@ -726,6 +748,7 @@ export async function SecaoMedidores({ mentorada }: { mentorada: Mentorada }) {
       }}
       horas={medidorDaFernanda(banco)}
       tarefas={{ total: doAno.length, feitas: doAno.filter((t) => t.feita).length }}
+      comTutorias={banco ? temHub(banco.produto) : true}
     />
   );
 }
@@ -745,17 +768,23 @@ export async function SecaoResumo({ mentorada }: { mentorada: Mentorada }) {
   const osProjetos = projetosDaMentorada(mentorada.id).catch(() => []);
   const oAdvisor = advisorDoHub().catch(() => null);
   const asTutoras = nomesDasTutoras().catch(() => new Map<string, string>());
+  // O produto decide se o cartão lá embaixo é atalho para o HUB dela ou
+  // convite para conhecer o nosso.
+  const oProduto = produtoDaMentorada(mentorada.mentoria, mentorada.produtoIds).catch(
+    () => 'outro' as const,
+  );
 
   const { todos, dela, ano: anoDoCiclo } = await ciclos(mentorada);
   const ciclo = cicloEscolhido(todos, dela);
   const ano = anoDoCiclo(ciclo);
 
-  const [dados, projetos, areas, advisor, tutoras] = await Promise.all([
+  const [dados, projetos, areas, advisor, tutoras, produto] = await Promise.all([
     sessoesPorCiclo(mentorada).catch(() => null),
     osProjetos,
     oMapa,
     oAdvisor,
     asTutoras,
+    oProduto,
   ]);
 
   const hoje = new Date().toISOString().slice(0, 10);
@@ -802,6 +831,7 @@ export async function SecaoResumo({ mentorada }: { mentorada: Mentorada }) {
       areas={areas}
       projetos={emAndamento}
       tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes ano={ano} />}
+      comHub={temHub(produto)}
     />
   );
 }
