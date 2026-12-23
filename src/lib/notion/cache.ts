@@ -42,3 +42,19 @@ export function guardado<T>(
     tags: ['notion'],
   });
 }
+
+/**
+ * O mesmo, para leitura que muda de mentorada para mentorada.
+ *
+ * A chave leva o id junto, senão uma cliente veria o conteúdo da outra. O
+ * invólucro é montado a cada chamada, e isso não custa nada: quem guarda é a
+ * chave, não o objeto.
+ */
+export function guardadoPor<T>(
+  chave: string,
+  fn: (id: string) => Promise<T>,
+  segundos: number = CATALOGO,
+): (id: string) => Promise<T> {
+  return (id) =>
+    unstable_cache(() => fn(id), [chave, id], { revalidate: segundos, tags: ['notion'] })();
+}

@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { getBlockChildren, type NotionBlock } from './client';
 import { primeiraPalavra } from '@/lib/coresDasAreas';
 import { normalizarId } from './carteira';
+import { guardadoPor, SESSOES } from './cache';
 
 /**
  * O mapa da cliente.
@@ -177,7 +178,7 @@ async function caixaDoMapa(mentoradaId: string): Promise<NotionBlock | null> {
  * vez, cada uma esperando a anterior: com três ou quatro níveis de bloco até
  * chegar ao texto, a tela levava segundos para abrir.
  */
-export const mapaDoNegocio = cache(async (mentoradaId: string): Promise<AreaDoMapa[]> => {
+const lerOMapa = async (mentoradaId: string): Promise<AreaDoMapa[]> => {
   const caixa = await caixaDoMapa(mentoradaId);
   if (!caixa) return [];
 
@@ -215,7 +216,21 @@ export const mapaDoNegocio = cache(async (mentoradaId: string): Promise<AreaDoMa
   );
 
   return porFileira.flat();
-});
+};
+
+/**
+ * Guardado por dois minutos, por mentorada.
+ *
+ * Ler o mapa é descer a página da cliente bloco a bloco, três ou quatro
+ * níveis até o texto, e são sete áreas: quase dois segundos, cronometrados na
+ * produção — em toda visita, porque o `cache` do React só vale dentro de uma
+ * tela. Era a leitura mais cara da área e a que mais se repete: ela aparece no
+ * início e no mapa, e voltar de uma para a outra pagava de novo.
+ *
+ * Em troca, o mapa escrito agora no controle pode levar até dois minutos para
+ * mudar na tela da cliente, o mesmo trato já feito com as listas de sessões.
+ */
+export const mapaDoNegocio = cache(guardadoPor('mapa-do-negocio', lerOMapa, SESSOES));
 
 /** Os nomes dos projetos de cada área, pelo id dela. */
 export function projetosPorArea(
