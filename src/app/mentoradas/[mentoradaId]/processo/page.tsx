@@ -4,7 +4,7 @@ import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
-import { comoSeChama, convidaParaOHub, temHub } from '@/lib/produto';
+import { comoSeChama, temHub } from '@/lib/produto';
 import { Carregando, SecaoProgresso, SecaoSessoes } from '../secoes';
 
 export const dynamic = 'force-dynamic';
@@ -67,9 +67,7 @@ export default async function ProcessoPage({
 
         {/* Depois de ver o que já aconteceu, o caminho natural é querer marcar
             a próxima: é aqui que o HUB faz falta. */}
-        {comTutorias || convidaParaOHub(produto) ? (
-          <Convite hubHref={`/mentoradas/${mentorada.id}/tutorias`} soHub comHub={comTutorias} />
-        ) : null}
+        <Convite hubHref={`/mentoradas/${mentorada.id}/tutorias`} soHub comHub={comTutorias} />
       </div>
     </div>
   );

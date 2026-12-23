@@ -8,7 +8,7 @@ import { BarraVerComo } from '@/components/BarraVerComo';
 import { Cabecalho } from '@/components/Cabecalho';
 import { SECOES_DA_MENTORADA } from '@/lib/secoesDaArea';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
-import { comoSeChama, temHub } from '@/lib/produto';
+import { comoSeChama, temHub, type Produto } from '@/lib/produto';
 import { RolarParaAncora } from '@/components/area-mentorada/RolarParaAncora';
 import { AtalhosNoCelular } from '@/components/area-mentorada/AtalhosNoCelular';
 
@@ -34,50 +34,56 @@ export default async function MentoradasLayout({ children }: { children: React.R
   // A mentorada só enxerga a própria página; o administrativo, todas.
   const mentoradas = visitante.admin ? todas : todas.filter((m) => m.id === visitante.mentoradaId);
 
-  // O produto manda no que a área tem. Na Advisor e na Consultoria não existe
-  // HUB, então a seção sai do menu — e some junto da faixa do celular e da
-  // barra, que leem esta mesma lista.
+  // O produto manda no nome das partes: quem não tem tutoria lê "Sessões" e
+  // não "Sessões e tutorias"; na Consultoria, "mentoria" vira "consultoria".
   //
-  // Quem administra vê o menu inteiro: ali a barra não é de uma cliente só.
-  const dela = visitante.admin ? null : mentoradas[0];
-  const produto = dela
-    ? await produtoDaMentorada(dela.mentoria, dela.produtoIds).catch(() => 'outro' as const)
-    : null;
-  const comHub = produto === null || temHub(produto);
-  const palavra = comoSeChama(produto ?? 'outro');
+  // O HUB fica no menu de todas, inclusive de quem não o tem: ali ele é
+  // convite, e a página dele é a mesma. Ler o produto saiu barato desde que o
+  // catálogo inteiro vem numa leitura só, então dá para montar o menu certo de
+  // cada uma — inclusive na lista de quem administra, onde o menu antes era
+  // igual para todas e discordava da página aberta ao lado.
+  const doHub = noHubDaCliente(tutoras).map((t) => ({
+    rotulo: t.nome,
+    rota: 'tutorias',
+    ancora: undefined,
+    busca: `tutora=${t.id}`,
+  }));
 
-  // Os nomes das tutoras viram os blocos de dentro do HUB, na mesma ordem do
-  // mosaico. Cada um abre a página daquela tutora já escolhida.
-  const secoes: SecaoMenu[] = SECOES_DA_MENTORADA.filter(
-    (sec) => comHub || sec.rota !== 'tutorias',
-  )
-    // Sem HUB não há tutoria nenhuma na área: a seção se chama só "Sessões".
-    // E quem contratou consultoria lê "Progresso da consultoria", porque é o
-    // que ela contratou.
-    .map((sec) =>
-      sec.rota === 'processo'
-        ? {
-            ...sec,
-            rotulo: comHub ? sec.rotulo : 'Sessões',
-            filhos: sec.filhos?.map((f) =>
-              f.ancora === 'progresso' ? { ...f, rotulo: `Progresso da ${palavra}` } : f,
-            ),
-          }
-        : sec,
-    )
-    .map((sec) =>
-    sec.rota === 'tutorias'
-      ? {
-          ...sec,
-          filhos: noHubDaCliente(tutoras).map((t) => ({
-            rotulo: t.nome,
-            rota: 'tutorias',
-            ancora: undefined,
-            busca: `tutora=${t.id}`,
-          })),
-        }
-      : sec,
-  );
+  const montarSecoes = (produto: Produto): SecaoMenu[] => {
+    const comHub = temHub(produto);
+    const palavra = comoSeChama(produto);
+
+    return SECOES_DA_MENTORADA.map((sec) => {
+      if (sec.rota === 'tutorias') return { ...sec, filhos: doHub };
+      if (sec.rota !== 'processo') return sec;
+      return {
+        ...sec,
+        rotulo: comHub ? sec.rotulo : 'Sessões',
+        filhos: sec.filhos?.map((f) =>
+          f.ancora === 'progresso' ? { ...f, rotulo: `Progresso da ${palavra}` } : f,
+        ),
+      };
+    });
+  };
+
+  const produtoDe = async (m: (typeof mentoradas)[number]) =>
+    produtoDaMentorada(m.mentoria, m.produtoIds).catch(() => 'outro' as const);
+
+  // A mentorada vê o menu dela; quem administra vê o de cada uma, pendurado no
+  // nome na lista.
+  const dela = visitante.admin ? null : mentoradas[0];
+  const secoes = montarSecoes(dela ? await produtoDe(dela) : 'outro');
+
+  const naLista = visitante.admin
+    ? await Promise.all(
+        mentoradas.map(async (m) => ({
+          id: m.id,
+          nome: m.nome,
+          foto: m.foto,
+          secoes: montarSecoes(await produtoDe(m)),
+        })),
+      )
+    : [];
 
   return (
     <div className="flex min-h-dvh">
@@ -118,7 +124,7 @@ export default async function MentoradasLayout({ children }: { children: React.R
                 } satisfies ItemDaBarra;
               })
         }
-        mentoradas={visitante.admin ? mentoradas.map((m) => ({ id: m.id, nome: m.nome, foto: m.foto })) : []}
+        mentoradas={naLista}
         base="/mentoradas"
         secoesDaMentorada={secoes}
       />

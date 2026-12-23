@@ -46,9 +46,12 @@ export function produtoDaCliente(nome: string): Produto {
 /**
  * O HUB de tutoras aparece na área dela?
  *
- * Quem não tem fica sem a seção no menu, sem a contagem de tutorias e sem a
- * aba de tutorias dentro das sessões: para ela a mentoria inteira é com a
- * Fernanda, e tutora não faz parte do que foi vendido.
+ * Quem não tem fica sem a contagem de tutorias e sem a aba de tutorias dentro
+ * das sessões, e as partes da área perdem a palavra "tutoria": para ela a
+ * mentoria inteira é com a Fernanda.
+ *
+ * O HUB em si continua no menu de todas. Para quem não o tem, ele é convite, e
+ * a página é a mesma.
  *
  * Produto desconhecido ou sem vínculo cai no 'outro', e aí o HUB aparece: é o
  * que a área sempre mostrou, e esconder uma parte por falta de cadastro seria
@@ -56,15 +59,6 @@ export function produtoDaCliente(nome: string): Produto {
  */
 export const temHub = (produto: Produto): boolean =>
   produto !== 'partner-advisor' && produto !== 'consultoria';
-
-/**
- * O convite para conhecer o HUB aparece?
- *
- * Só na Advisor, que é My Partner e pode querer tutoria um dia. Na Consultoria
- * não: ali a entrega é sessão com a Fernanda, tutora não faz parte do que foi
- * vendido, e convidar seria oferecer o que não é daquele produto.
- */
-export const convidaParaOHub = (produto: Produto): boolean => produto === 'partner-advisor';
 
 /** A call SOS é combinado da My Partner, nas duas versões. */
 export const temSos = (produto: Produto): boolean =>

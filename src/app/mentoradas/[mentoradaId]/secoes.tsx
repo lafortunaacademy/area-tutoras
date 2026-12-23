@@ -7,7 +7,7 @@ import {
   FolderKanban,
 } from 'lucide-react';
 import type { Mentorada } from '@/lib/notion/carteira';
-import { comoSeChama, convidaParaOHub, porQuantidade, temHub } from '@/lib/produto';
+import { comoSeChama, porQuantidade, temHub } from '@/lib/produto';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
 import { planejamento } from '@/lib/notion/mentorada';
 import { progressoDaMentoria, type TutoriasPorTutora } from '@/lib/notion/jornada';
@@ -859,7 +859,6 @@ export async function SecaoResumo({ mentorada }: { mentorada: Mentorada }) {
         />
       }
       comHub={temHub(produto)}
-      convida={temHub(produto) || convidaParaOHub(produto)}
     />
   );
 }

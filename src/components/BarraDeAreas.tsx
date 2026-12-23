@@ -90,8 +90,15 @@ export function BarraDeAreas({
   comAreas?: boolean;
   /** O que a área atual tem dentro (Início, Mentoradas…), abaixo das áreas. */
   secoes?: ItemDaBarra[];
-  /** A lista de mentoradas, com busca, quando a área tem uma. */
-  mentoradas?: { id: string; nome: string; foto: string | null }[];
+  /**
+   * A lista de mentoradas, com busca, quando a área tem uma.
+   *
+   * `secoes` é por mentorada porque o produto dela manda no menu: quem não tem
+   * HUB vê "Sessões" e não "Sessões e tutorias", e quem contratou consultoria
+   * lê "Progresso da consultoria". Sem isto, quem administra via o menu de
+   * todas igual, e o menu discordava da página aberta ao lado.
+   */
+  mentoradas?: { id: string; nome: string; foto: string | null; secoes?: SecaoMenu[] }[];
   /** Onde mora a página de cada mentorada ("/painel", "/mentoradas"). */
   base?: string;
   /** As partes da página da mentorada aberta, penduradas embaixo do nome dela. */
@@ -112,12 +119,12 @@ export function BarraDeAreas({
   }, [busca, mentoradas]);
 
   /** As partes da página de uma mentorada, recuadas embaixo do nome dela. */
-  const partes = (raiz: string) => {
-    if (secoesDaMentorada.length === 0) return null;
+  const partes = (raiz: string, delas: SecaoMenu[] = secoesDaMentorada) => {
+    if (delas.length === 0) return null;
 
     return (
       <ul className="my-1 ml-3 space-y-px">
-        {secoesDaMentorada.map((sec) => {
+        {delas.map((sec) => {
           const destino = `${raiz}${sec.rota ? `/${sec.rota}` : ''}${sec.ancora ? `#${sec.ancora}` : ''}`;
           const naRota = sec.rota ? caminho.startsWith(`${raiz}/${sec.rota}`) : false;
           return (
@@ -187,7 +194,7 @@ export function BarraDeAreas({
                 <span className="min-w-0 flex-1 truncate">{m.nome}</span>
               </Link>
 
-              {aqui ? partes(`${base}/${m.id}`) : null}
+              {aqui ? partes(`${base}/${m.id}`, m.secoes ?? secoesDaMentorada) : null}
             </li>
           );
         })}

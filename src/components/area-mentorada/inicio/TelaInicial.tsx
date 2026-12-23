@@ -168,13 +168,10 @@ export function RestoDaTelaInicial({
   tarefasDeExemplo,
   tarefas,
   comHub = true,
-  convida = true,
 }: {
   mentoradaId: string;
   /** O HUB faz parte do produto dela? Muda o convite lá embaixo. */
   comHub?: boolean;
-  /** Mostra o cartão do HUB? Na Consultoria não: tutora não é daquele produto. */
-  convida?: boolean;
   encontros: DadosDaTelaInicial['encontros'];
   areas: DadosDaTelaInicial['areas'];
   projetos: DadosDaTelaInicial['projetos'];
@@ -293,7 +290,7 @@ export function RestoDaTelaInicial({
         </Cartao>
       ) : null}
 
-      {convida ? <Convite hubHref={`/mentoradas/${mentoradaId}/tutorias`} comHub={comHub} /> : null}
+      <Convite hubHref={`/mentoradas/${mentoradaId}/tutorias`} comHub={comHub} />
     </>
   );
 }
