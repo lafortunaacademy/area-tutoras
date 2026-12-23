@@ -21,6 +21,25 @@ const CURTOS = [
   'posicionamento',
 ];
 
+/**
+ * A data de nascimento vira aniversário: dia e mês, sem o ano.
+ *
+ * Quem olha o mapa quer saber quando mandar parabéns, e a idade já está no
+ * campo ao lado. O ano só serve para a tutora fazer a conta de novo, e é o
+ * tipo de dado que não precisa ficar na tela de todo mundo.
+ */
+function aniversario(valor: string): string {
+  const iso = valor.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[3]}/${iso[2]}`;
+
+  const escrito = valor.match(/(\d{1,2})[/\-.](\d{1,2})[/\-.]\d{2,4}/);
+  if (escrito) return `${escrito[1].padStart(2, '0')}/${escrito[2].padStart(2, '0')}`;
+
+  // Formato que eu não conheço fica como está: melhor mostrar a data inteira
+  // do que esconder o campo ou mostrar pedaço errado.
+  return valor;
+}
+
 /** O rótulo é escrito por elas no controle: compara sem acento e sem caixa. */
 const ehOCampo = (nome: string, chave: string) =>
   nome
@@ -81,11 +100,16 @@ export function MapaDaCliente({
         <Retrato nome={nome} foto={item.foto ?? foto} />
 
         {curtos.length > 0 ? (
-          <dl className="grid content-center gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-            {curtos.map((c) => (
-              <Campo key={c.nome} nome={c.nome} valor={c.valor} />
-            ))}
-          </dl>
+          // Quatro em cima e três embaixo, em duas grades e não numa só: na
+          // grade de quatro, a coluna fica estreita e "Faturamento mensal"
+          // quebra em duas linhas, o que desalinha a faixa inteira. Em três, o
+          // rótulo cabe numa linha e o texto fica colado nele.
+          <div className="flex flex-col justify-center gap-5">
+            <FaixaDeCampos campos={curtos.slice(0, 4)} colunas="lg:grid-cols-4" />
+            {curtos.length > 4 ? (
+              <FaixaDeCampos campos={curtos.slice(4)} colunas="lg:grid-cols-3" />
+            ) : null}
+          </div>
         ) : null}
       </div>
 
@@ -168,17 +192,27 @@ function escrito(nome: string, valor: string): React.ReactNode {
   return <div className="space-y-2">{blocos}</div>;
 }
 
+/** Uma linha da faixa de cima. */
+function FaixaDeCampos({ campos, colunas }: { campos: CampoMapa[]; colunas: string }) {
+  return (
+    <dl className={`grid gap-x-6 gap-y-5 sm:grid-cols-2 ${colunas}`}>
+      {campos.map((c) =>
+        ehOCampo(c.nome, 'nascimento') ? (
+          <Campo key={c.nome} nome="Aniversário" valor={aniversario(c.valor)} />
+        ) : (
+          <Campo key={c.nome} nome={c.nome} valor={c.valor} />
+        ),
+      )}
+    </dl>
+  );
+}
+
 function Campo({ nome, valor }: { nome: string; valor: string }) {
   return (
     // `min-w-0` + quebra em qualquer ponto: resposta longa sem espaço (um link,
     // um texto colado) ficava passando por cima da coluna do lado.
     <div className="min-w-0">
-      {/* Altura de duas linhas mesmo quando o rótulo só tem uma: "Faturamento
-          mensal" quebra em duas e, sem isso, a resposta dele descia sozinha
-          enquanto as vizinhas ficavam lá em cima. */}
-      <dt className="rotulo min-h-[1.9rem] text-[11px] [overflow-wrap:anywhere] text-destaque">
-        {nome}
-      </dt>
+      <dt className="rotulo text-[11px] [overflow-wrap:anywhere] text-destaque">{nome}</dt>
       <dd className="mt-1 text-sm whitespace-pre-line [overflow-wrap:anywhere]">
         {conteudo(nome, valor)}
       </dd>
