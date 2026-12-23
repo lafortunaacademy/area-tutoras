@@ -1,4 +1,47 @@
-import type { ItemMapa } from '@/lib/notion/mentorada';
+import type { CampoMapa, ItemMapa } from '@/lib/notion/mentorada';
+
+/**
+ * Os campos da faixa de cima, nesta ordem.
+ *
+ * São os que a gente sabe que são curtos: uma data, um e-mail, uma idade, um
+ * arroba, uma faixa de faturamento. Quatro cabem na primeira linha e os três
+ * seguintes ficam embaixo, o que deixa a faixa proporcional ao retrato ao lado.
+ *
+ * Tudo o que não está aqui desce para os cartões, inclusive "origem dos
+ * clientes": ela parece curta, mas vem com cinco ou seis canais separados por
+ * vírgula e quebra a linha três vezes.
+ */
+const CURTOS = [
+  'nascimento',
+  'e-mail',
+  'idade',
+  'instagram',
+  'tipo de entrega',
+  'faturamento',
+  'posicionamento',
+];
+
+/** O rótulo é escrito por elas no controle: compara sem acento e sem caixa. */
+const ehOCampo = (nome: string, chave: string) =>
+  nome
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .includes(
+      chave
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase(),
+    );
+
+/**
+ * Rede de segurança: campo curto com resposta de parágrafo desce também.
+ *
+ * Nada impede alguém de escrever a história da vida no campo "posicionamento".
+ * O limite é folgado, para a faixa de cima só perder um campo quando a resposta
+ * realmente não couber ali.
+ */
+const cabeNaFaixa = (valor: string) => valor.length <= 200 && !valor.includes('\n');
 
 /**
  * O mapa é o retrato da mentorada: quem ela é, o que faz, para quem.
@@ -24,25 +67,21 @@ export function MapaDaCliente({
   /** A foto vem de fora: mora na área individual, não na base do mapa. */
   foto: string | null;
 }) {
-  // Curto é a resposta, não o campo. O controle marca "Profissão" como campo
-  // curto, mas quem responde é ela: às vezes cabe numa linha, às vezes vêm seis.
-  // Uma resposta grande no lugar das curtas estoura a faixa de cima e empurra
-  // tudo; medida aqui, ela vai para o cartão dela.
-  const ehLongo = (c: { valor: string; longo: boolean }) =>
-    c.longo || c.valor.length > 110 || c.valor.includes('\n');
+  const curtos = CURTOS
+    .map((chave) => item.campos.find((c) => ehOCampo(c.nome, chave)))
+    .filter((c): c is CampoMapa => Boolean(c) && cabeNaFaixa(c!.valor));
 
-  const curtos = item.campos.filter((c) => !ehLongo(c));
-  const longos = item.campos.filter(ehLongo);
+  const longos = item.campos.filter((c) => !curtos.includes(c));
 
   return (
     <div className="overflow-hidden rounded-xl border border-borda bg-superficie p-6">
       {/* Primeira faixa: retrato e os campos de bater o olho, lado a lado. O
           retrato estica até a altura da grade, então os dois terminam juntos. */}
-      <div className="grid gap-6 sm:grid-cols-[minmax(140px,200px)_1fr] sm:gap-8">
+      <div className="grid gap-6 sm:grid-cols-[minmax(130px,180px)_1fr] sm:gap-8">
         <Retrato nome={nome} foto={item.foto ?? foto} />
 
         {curtos.length > 0 ? (
-          <dl className="grid content-start gap-x-10 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
+          <dl className="grid content-center gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
             {curtos.map((c) => (
               <Campo key={c.nome} nome={c.nome} valor={c.valor} />
             ))}
@@ -134,7 +173,12 @@ function Campo({ nome, valor }: { nome: string; valor: string }) {
     // `min-w-0` + quebra em qualquer ponto: resposta longa sem espaço (um link,
     // um texto colado) ficava passando por cima da coluna do lado.
     <div className="min-w-0">
-      <dt className="rotulo text-[11px] [overflow-wrap:anywhere] text-destaque">{nome}</dt>
+      {/* Altura de duas linhas mesmo quando o rótulo só tem uma: "Faturamento
+          mensal" quebra em duas e, sem isso, a resposta dele descia sozinha
+          enquanto as vizinhas ficavam lá em cima. */}
+      <dt className="rotulo min-h-[1.9rem] text-[11px] [overflow-wrap:anywhere] text-destaque">
+        {nome}
+      </dt>
       <dd className="mt-1 text-sm whitespace-pre-line [overflow-wrap:anywhere]">
         {conteudo(nome, valor)}
       </dd>
