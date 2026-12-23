@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { CircleDot, Video } from 'lucide-react';
+import { CircleDot, Star, Video } from 'lucide-react';
 import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
 import { comoSeChama, temHub } from '@/lib/produto';
-import { Carregando, SecaoProgresso, SecaoSessoes } from '../secoes';
+import { Carregando, SecaoAvaliacoes, SecaoProgresso, SecaoSessoes } from '../secoes';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +56,18 @@ export default async function ProcessoPage({
         <div id="sessoes" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={Video} titulo="Todas as sessões" altura="h-48" />}>
             <SecaoSessoes mentorada={mentorada} anoPedido={anoPedido} detalhar={visitante.admin} />
+          </Suspense>
+        </div>
+
+        {/* Logo depois da lista: ela acabou de ver o que aconteceu, e é aí
+            que lembra como foi. */}
+        <div id="avaliacoes" className="scroll-mt-6">
+          <Suspense fallback={<Carregando icone={Star} titulo="Avaliações" altura="h-40" />}>
+            <SecaoAvaliacoes
+              mentorada={mentorada}
+              anoPedido={anoPedido}
+              somenteLeitura={visitante.admin}
+            />
           </Suspense>
         </div>
 

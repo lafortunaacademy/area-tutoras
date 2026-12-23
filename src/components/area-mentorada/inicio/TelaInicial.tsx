@@ -44,8 +44,14 @@ export function TelaInicial({
   dados,
   tarefas,
   seletor,
+  avaliacao,
 }: {
   dados: DadosDaTelaInicial;
+  /**
+   * O convite a avaliar a última sessão, quando há uma sem nota. Entra aqui,
+   * entre os números e o resto: é a única coisa da tela que pede algo dela.
+   */
+  avaliacao?: React.ReactNode;
   /**
    * A lista de tarefas de verdade, que marca e desmarca. A prévia não passa
    * nada e cai na lista de exemplo, que é só desenho.
@@ -72,6 +78,8 @@ export function TelaInicial({
           seletor={seletor}
         />
       </div>
+
+      {avaliacao}
 
       <RestoDaTelaInicial
         mentoradaId={dados.mentoradaId}

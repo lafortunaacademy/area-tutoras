@@ -11,7 +11,7 @@ import {
   RestoCarregando,
   Saudacao,
 } from '@/components/area-mentorada/inicio/TelaInicial';
-import { SecaoMedidores, SecaoResumo } from './secoes';
+import { SecaoAvaliacaoPendente, SecaoMedidores, SecaoResumo } from './secoes';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +34,7 @@ export default async function AreaDaMentoradaPage({
   params: Promise<{ mentoradaId: string }>;
 }) {
   const { mentoradaId } = await params;
-  await exigirAcessoAMentorada(mentoradaId);
+  const visitante = await exigirAcessoAMentorada(mentoradaId);
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
   // Quem está na Pronta Para Fazer Dinheiro ganha a capa em taupe. Com as duas
@@ -93,6 +93,15 @@ export default async function AreaDaMentoradaPage({
             <SecaoMedidores mentorada={mentorada} />
           </Suspense>
         </div>
+
+        {/* O convite a avaliar vem antes do resto: é a única coisa da tela
+            que pede alguma coisa dela, e é por isso que fica em cima. Sem
+            sessão pendente, nada aparece, nem o espaço reservado. */}
+        {visitante.admin ? null : (
+          <Suspense fallback={null}>
+            <SecaoAvaliacaoPendente mentorada={mentorada} />
+          </Suspense>
+        )}
 
         <Suspense fallback={<RestoCarregando />}>
           <SecaoResumo mentorada={mentorada} />
