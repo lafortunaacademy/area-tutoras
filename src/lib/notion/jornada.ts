@@ -1,11 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
-import { queryDatabase, type NotionPage } from './client';
-import { resolverDatabaseId } from './resolver';
-import { SEM_TUTORA, TUTORIA, TUTORIA_A_REALIZAR, TUTORIA_REALIZADA } from './config';
-import { cicloMaisRecente } from './sessoesDaMentorada';
-import { data, relationIds, texto } from './props';
-import { nomesDasTutoras } from './tutora';
+import { SEM_TUTORA, TUTORIA_A_REALIZAR, TUTORIA_REALIZADA } from './config';
+import { cicloMaisRecente, sessoesPorCiclo, type SessaoDaLista } from './sessoesDaMentorada';
 import type { Mentorada } from './carteira';
 
 /**
@@ -42,6 +38,12 @@ export type ProgressoDaMentoria = {
 /**
  * Guardada pela duração de uma tela só (`cache` do React): o mesmo ciclo é
  * pedido por mais de um bloco da página e uma leitura basta para todos.
+ *
+ * As linhas vêm da lista de sessões da mentorada, que a mesma tela já leu, e
+ * o recorte do ciclo é feito aqui. Antes isto era uma segunda consulta ao
+ * controle, filtrada por ciclo, à mesma base e à mesma cliente: três leituras
+ * para montar a página onde duas bastavam, e cada uma custa perto de meio
+ * segundo.
  */
 export const progressoDaMentoria = cache(async (
   mentorada: Mentorada,
@@ -59,49 +61,34 @@ export const progressoDaMentoria = cache(async (
   };
   if (mentorada.areaDaClienteIds.length === 0) return vazio;
 
-  const dbId = await resolverDatabaseId('tutorias');
-  const nomesPromessa = nomesDasTutoras();
-  const linhas = await queryDatabase(dbId, {
-    filter: {
-      and: [
-        {
-          or: mentorada.areaDaClienteIds.map((id) => ({
-            property: TUTORIA.mentorada,
-            relation: { contains: id },
-          })),
-        },
-        { property: TUTORIA.ciclo, select: { equals: ciclo } },
-      ],
-    },
-    limite: 500,
-  });
+  const dados = await sessoesPorCiclo(mentorada).catch(() => null);
+  if (!dados) return vazio;
+  const linhas = dados.sessoes.filter((s) => s.ciclo === ciclo);
 
-  const nomes = await nomesPromessa;
-
-  const realizadas: NotionPage[] = [];
-  const futuras: NotionPage[] = [];
-  for (const p of linhas) {
-    const status = texto(p, TUTORIA.status);
-    if (status === TUTORIA_REALIZADA) realizadas.push(p);
-    else if (TUTORIA_A_REALIZAR.includes(status)) futuras.push(p);
+  const realizadas: SessaoDaLista[] = [];
+  const futuras: SessaoDaLista[] = [];
+  for (const s of linhas) {
+    if (s.status === TUTORIA_REALIZADA) realizadas.push(s);
+    else if (TUTORIA_A_REALIZAR.includes(s.status)) futuras.push(s);
   }
 
   const hoje = new Date().toISOString().slice(0, 10);
   const proxima = futuras
-    .map((p) => ({ sessao: texto(p, TUTORIA.sessao), data: data(p, TUTORIA.dataPrevista) }))
-    .filter((f): f is { sessao: string; data: string } => Boolean(f.data && f.data >= hoje))
-    .sort((a, b) => a.data.localeCompare(b.data))[0];
+    .filter((s): s is SessaoDaLista & { dataPrevista: string } =>
+      Boolean(s.dataPrevista && s.dataPrevista >= hoje),
+    )
+    .sort((a, b) => a.dataPrevista.localeCompare(b.dataPrevista))[0];
 
   return {
     ciclo,
     realizadas: realizadas.length,
     aRealizar: futuras.length,
     porTutora: {
-      realizadas: contarPorTutora(realizadas, nomes),
-      aRealizar: contarPorTutora(futuras, nomes),
+      realizadas: contarPorTutora(realizadas),
+      aRealizar: contarPorTutora(futuras),
     },
     porTipo: { aRealizar: contarPorTipo(futuras) },
-    proxima: proxima ? { sessao: proxima.sessao, data: diaMesAno(proxima.data) } : null,
+    proxima: proxima ? { sessao: proxima.sessao, data: diaMesAno(proxima.dataPrevista) } : null,
   };
 })
 
@@ -111,12 +98,10 @@ export const progressoDaMentoria = cache(async (
  * cadastrado lá ("Bela Mestriner", não o nome da conta). Sessão com duas
  * tutoras conta para as duas.
  */
-function contarPorTutora(paginas: NotionPage[], nomesPorId: Map<string, string>): TutoriasPorTutora {
+function contarPorTutora(linhas: SessaoDaLista[]): TutoriasPorTutora {
   const contagem = new Map<string, number>();
-  for (const p of paginas) {
-    const nomes = relationIds(p, TUTORIA.tutoras)
-      .map((id) => nomesPorId.get(id)?.trim())
-      .filter((n): n is string => Boolean(n));
+  for (const s of linhas) {
+    const nomes = s.tutoras;
     for (const nome of nomes.length > 0 ? nomes : [SEM_TUTORA]) {
       contagem.set(nome, (contagem.get(nome) ?? 0) + 1);
     }
@@ -127,10 +112,10 @@ function contarPorTutora(paginas: NotionPage[], nomesPorId: Map<string, string>)
 }
 
 /** As sessões que faltam, contadas por tipo ("Sessão "), da maior para a menor. */
-function contarPorTipo(paginas: NotionPage[]): SessoesPorTipo {
+function contarPorTipo(linhas: SessaoDaLista[]): SessoesPorTipo {
   const contagem = new Map<string, number>();
-  for (const p of paginas) {
-    const tipo = texto(p, TUTORIA.tipo).trim() || SEM_TIPO;
+  for (const s of linhas) {
+    const tipo = s.tipo.trim() || SEM_TIPO;
     contagem.set(tipo, (contagem.get(tipo) ?? 0) + 1);
   }
   return [...contagem.entries()]

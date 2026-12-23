@@ -8,7 +8,7 @@ import { BarraVerComo } from '@/components/BarraVerComo';
 import { Cabecalho } from '@/components/Cabecalho';
 import { SECOES_DA_MENTORADA } from '@/lib/secoesDaArea';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
-import { comoSeChama, temHub, type Produto } from '@/lib/produto';
+import { comoSeChama, nomeDoMapa, temHub, type Produto } from '@/lib/produto';
 import { RolarParaAncora } from '@/components/area-mentorada/RolarParaAncora';
 import { AtalhosNoCelular } from '@/components/area-mentorada/AtalhosNoCelular';
 
@@ -55,6 +55,9 @@ export default async function MentoradasLayout({ children }: { children: React.R
 
     return SECOES_DA_MENTORADA.map((sec) => {
       if (sec.rota === 'tutorias') return { ...sec, filhos: doHub };
+      // Na consultoria o mapa é do dinheiro, que é a única área dele que a
+      // Fernanda preenche.
+      if (sec.rota === 'mapa') return { ...sec, rotulo: nomeDoMapa(produto) };
       if (sec.rota !== 'processo') return sec;
       return {
         ...sec,

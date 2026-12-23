@@ -7,7 +7,7 @@ import {
   FolderKanban,
 } from 'lucide-react';
 import type { Mentorada } from '@/lib/notion/carteira';
-import { comoSeChama, porQuantidade, temHub } from '@/lib/produto';
+import { comoSeChama, porQuantidade, soODinheiro, temHub } from '@/lib/produto';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
 import { planejamento } from '@/lib/notion/mentorada';
 import { progressoDaMentoria, type TutoriasPorTutora } from '@/lib/notion/jornada';
@@ -18,7 +18,7 @@ import { marcosDaMentorada } from '@/lib/notion/marcos';
 import { bancoDeHoras, type BancoDeHoras as Banco } from '@/lib/notion/bancoDeHoras';
 import { Projetos } from '@/components/area-mentorada/Projetos';
 import { Medidores, RestoDaTelaInicial } from '@/components/area-mentorada/inicio/TelaInicial';
-import { mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
+import { apenasODinheiro, mapaDoNegocio } from '@/lib/notion/mapaDoNegocio';
 import { assuntoDoEncontro, emHoras, ehDoAdvisor } from '@/lib/notion/bancoDeHoras';
 import { nomesDasTutoras } from '@/lib/notion/tutora';
 import { normalizarId } from '@/lib/notion/carteira';
@@ -856,7 +856,10 @@ export async function SecaoResumo({ mentorada }: { mentorada: Mentorada }) {
     <RestoDaTelaInicial
       mentoradaId={mentorada.id}
       encontros={encontros}
-      areas={areas}
+      // O mosaico do mapa segue a página do mapa: na consultoria, só o
+      // dinheiro. A lista inteira continua valendo acima, para dar nome à
+      // área de cada encontro.
+      areas={soODinheiro(produto) ? apenasODinheiro(areas) : areas}
       projetos={emAndamento}
       tarefas={
         <SecaoTarefas

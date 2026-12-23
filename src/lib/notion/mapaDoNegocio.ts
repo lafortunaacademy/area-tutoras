@@ -35,6 +35,21 @@ export type AreaDoMapa = {
 /** Mantido para o resto do app continuar chamando a área de "área do negócio". */
 export type AreaDoNegocio = AreaDoMapa;
 
+/**
+ * Só a área do dinheiro, para a consultoria.
+ *
+ * Sozinha, ela passa a ocupar a linha inteira: a largura de um terço existe
+ * para conviver com as duas vizinhas, e sem elas sobrava um cartão estreito
+ * num espaço vazio.
+ */
+export function apenasODinheiro(areas: AreaDoMapa[]): AreaDoMapa[] {
+  const dinheiro = areas.filter((a) => semAcento(a.nome).toLowerCase().includes('dinheiro'));
+  // Página montada sem a área do dinheiro: vale o mapa inteiro. Esconder tudo
+  // deixaria um quadro vazio com cara de erro, e o mapa dela existe.
+  if (dinheiro.length === 0) return areas;
+  return dinheiro.map((a) => ({ ...a, largura: 'cheia' as const }));
+}
+
 const semAcento = (t: string) =>
   t
     .normalize('NFD')

@@ -85,3 +85,18 @@ export const SOS_NO_ANO = 4;
  */
 export const porQuantidade = (produto: Produto): boolean =>
   produto === 'ppfd' || produto === 'consultoria';
+
+/**
+ * A Consultoria Financeira cuida do dinheiro, e só.
+ *
+ * O mapa continua sendo o mesmo do controle, com todas as áreas escritas na
+ * página dela; a área da cliente é que mostra apenas a do dinheiro, porque é
+ * só nela que a Fernanda escreve quando o combinado é consultoria. Mostrar
+ * Líder, Posicionamento e as outras vazias seria prometer um diagnóstico que
+ * ninguém fez.
+ */
+export const soODinheiro = (produto: Produto): boolean => produto === 'consultoria';
+
+/** O nome da parte no menu e na página: na consultoria, o mapa é do dinheiro. */
+export const nomeDoMapa = (produto: Produto): string =>
+  soODinheiro(produto) ? 'Mapa do dinheiro' : 'Mapa do negócio';

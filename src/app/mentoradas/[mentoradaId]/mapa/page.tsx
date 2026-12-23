@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { Flag, ListChecks, Map as MapaIcone, Target } from 'lucide-react';
 import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
-import { mapaDoNegocio, projetosPorArea } from '@/lib/notion/mapaDoNegocio';
+import { apenasODinheiro, mapaDoNegocio, projetosPorArea } from '@/lib/notion/mapaDoNegocio';
 import { projetosDaMentorada } from '@/lib/notion/projetos';
 import { sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
 import { nomesDasTutoras } from '@/lib/notion/tutora';
@@ -23,7 +23,7 @@ import {
 } from '../secoes';
 import { noAno } from '@/lib/ano';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
-import { comoSeChama } from '@/lib/produto';
+import { comoSeChama, nomeDoMapa, soODinheiro } from '@/lib/produto';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +56,8 @@ export default async function MapaPage({
   ]);
   // Consultoria não é mentoria: a palavra segue o que ela contratou.
   const palavra = comoSeChama(produto);
+  const soDinheiro = soODinheiro(produto);
+  const noMapa = areas instanceof Error || !soDinheiro ? areas : apenasODinheiro(areas);
 
   const ciclo = cicloEscolhido(osCiclos.todos, osCiclos.dela);
   const ano = osCiclos.ano(ciclo);
@@ -78,19 +80,22 @@ export default async function MapaPage({
     <div className="space-y-4">
       <div>
         <p className="rotulo text-[12px] text-texto-suave">{mentorada.nome}</p>
-        <h1 className="display mt-1 text-3xl italic text-marca">Como está o seu negócio hoje</h1>
+        <h1 className="display mt-1 text-3xl italic text-marca">
+          {soDinheiro ? 'Como está o seu dinheiro hoje' : 'Como está o seu negócio hoje'}
+        </h1>
         <p className="mt-2 max-w-2xl text-sm text-texto-suave">
-          Cada área com o status de agora, o que está sendo trabalhado e o que ainda é um gargalo. Toque em
-          ver detalhes.
+          {soDinheiro
+            ? 'O retrato de agora, o que está sendo trabalhado e o que ainda é um gargalo. Toque em ver detalhes.'
+            : 'Cada área com o status de agora, o que está sendo trabalhado e o que ainda é um gargalo. Toque em ver detalhes.'}
         </p>
       </div>
 
       <div id="mapa" className="scroll-mt-6">
-        <Bloco icone={MapaIcone} titulo="Mapa da mentorada">
-          {areas instanceof Error ? (
-            <AvisoNotion erro={areas} detalhar={visitante.admin} />
+        <Bloco icone={MapaIcone} titulo={soDinheiro ? nomeDoMapa(produto) : 'Mapa da mentorada'}>
+          {noMapa instanceof Error ? (
+            <AvisoNotion erro={noMapa} detalhar={visitante.admin} />
           ) : (
-            <MapaDoNegocio areas={areas} projetos={projetosPorArea(areas, projetos)} />
+            <MapaDoNegocio areas={noMapa} projetos={projetosPorArea(noMapa, projetos)} />
           )}
         </Bloco>
       </div>
