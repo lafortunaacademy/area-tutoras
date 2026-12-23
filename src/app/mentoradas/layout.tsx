@@ -8,7 +8,7 @@ import { BarraVerComo } from '@/components/BarraVerComo';
 import { Cabecalho } from '@/components/Cabecalho';
 import { SECOES_DA_MENTORADA } from '@/lib/secoesDaArea';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
-import { temHub } from '@/lib/produto';
+import { comoSeChama, temHub } from '@/lib/produto';
 import { RolarParaAncora } from '@/components/area-mentorada/RolarParaAncora';
 import { AtalhosNoCelular } from '@/components/area-mentorada/AtalhosNoCelular';
 
@@ -44,12 +44,28 @@ export default async function MentoradasLayout({ children }: { children: React.R
     ? await produtoDaMentorada(dela.mentoria, dela.produtoIds).catch(() => 'outro' as const)
     : null;
   const comHub = produto === null || temHub(produto);
+  const palavra = comoSeChama(produto ?? 'outro');
 
   // Os nomes das tutoras viram os blocos de dentro do HUB, na mesma ordem do
   // mosaico. Cada um abre a página daquela tutora já escolhida.
   const secoes: SecaoMenu[] = SECOES_DA_MENTORADA.filter(
     (sec) => comHub || sec.rota !== 'tutorias',
-  ).map((sec) =>
+  )
+    // Sem HUB não há tutoria nenhuma na área: a seção se chama só "Sessões".
+    // E quem contratou consultoria lê "Progresso da consultoria", porque é o
+    // que ela contratou.
+    .map((sec) =>
+      sec.rota === 'processo'
+        ? {
+            ...sec,
+            rotulo: comHub ? sec.rotulo : 'Sessões',
+            filhos: sec.filhos?.map((f) =>
+              f.ancora === 'progresso' ? { ...f, rotulo: `Progresso da ${palavra}` } : f,
+            ),
+          }
+        : sec,
+    )
+    .map((sec) =>
     sec.rota === 'tutorias'
       ? {
           ...sec,

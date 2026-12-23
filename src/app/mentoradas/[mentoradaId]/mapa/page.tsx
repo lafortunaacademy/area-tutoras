@@ -22,6 +22,8 @@ import {
   tutorasDoProjeto,
 } from '../secoes';
 import { noAno } from '@/lib/ano';
+import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
+import { comoSeChama } from '@/lib/produto';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,13 +46,16 @@ export default async function MapaPage({
   const visitante = await exigirAcessoAMentorada(mentoradaId);
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
-  const [areas, projetos, dados, nomes, osCiclos] = await Promise.all([
+  const [areas, projetos, dados, nomes, osCiclos, produto] = await Promise.all([
     mapaDoNegocio(mentorada.id).catch((e) => e as Error),
     projetosDaMentorada(mentorada.id).catch(() => []),
     sessoesPorCiclo(mentorada).catch(() => null),
     nomesDasTutoras().catch(() => new Map<string, string>()),
     ciclos(mentorada),
+    produtoDaMentorada(mentorada.mentoria, mentorada.produtoIds).catch(() => 'outro' as const),
   ]);
+  // Consultoria não é mentoria: a palavra segue o que ela contratou.
+  const palavra = comoSeChama(produto);
 
   const ciclo = cicloEscolhido(osCiclos.todos, osCiclos.dela);
   const ano = osCiclos.ano(ciclo);
@@ -110,8 +115,8 @@ export default async function MapaPage({
       {/* A base inteira das tarefas mora aqui; na tela inicial fica só o que
           falta fazer. */}
       <div id="tarefas" className="scroll-mt-6">
-        <Suspense fallback={<Carregando icone={ListChecks} titulo="Tarefas da mentoria" altura="h-48" />}>
-          <SecaoTarefas mentoradaId={mentorada.id} ano={ano} />
+        <Suspense fallback={<Carregando icone={ListChecks} titulo={`Tarefas da ${palavra}`} altura="h-48" />}>
+          <SecaoTarefas mentoradaId={mentorada.id} ano={ano} palavra={palavra} />
         </Suspense>
       </div>
 

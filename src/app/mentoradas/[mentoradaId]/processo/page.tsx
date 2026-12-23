@@ -4,7 +4,7 @@ import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
-import { temHub } from '@/lib/produto';
+import { comoSeChama, convidaParaOHub, temHub } from '@/lib/produto';
 import { Carregando, SecaoProgresso, SecaoSessoes } from '../secoes';
 
 export const dynamic = 'force-dynamic';
@@ -28,17 +28,24 @@ export default async function ProcessoPage({
   const visitante = await exigirAcessoAMentorada(mentoradaId);
   const { ano: anoPedido } = await searchParams;
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
-  // Sem HUB no produto, o cartão do rodapé vira convite.
+  // O produto manda no nome da página e no cartão do rodapé: sem HUB não há
+  // tutoria nenhuma aqui, e o título não pode prometer uma.
   const produto = await produtoDaMentorada(mentorada.mentoria, mentorada.produtoIds).catch(
     () => 'outro' as const,
   );
+  const comTutorias = temHub(produto);
+  const palavra = comoSeChama(produto);
 
   return (
     <div>
       <p className="rotulo text-[12px] text-texto-suave">{mentorada.nome}</p>
-      <h1 className="display mt-1 text-3xl text-marca">Sessões e tutorias</h1>
+      <h1 className="display mt-1 text-3xl text-marca">
+        {comTutorias ? 'Sessões e tutorias' : 'Sessões'}
+      </h1>
       <p className="mt-2 max-w-2xl text-sm text-texto-suave">
-        Todas as sessões e tutorias do ciclo, e como a mentoria está andando.
+        {comTutorias
+          ? `Todas as sessões e tutorias do ciclo, e como a ${palavra} está andando.`
+          : `Todas as sessões do ciclo, e como a ${palavra} está andando.`}
       </p>
 
       {/* Duas coisas, nesta ordem: as sessões, que é o que ela vem ver, e o
@@ -53,14 +60,16 @@ export default async function ProcessoPage({
         </div>
 
         <div id="progresso" className="scroll-mt-6">
-          <Suspense fallback={<Carregando icone={CircleDot} titulo="Progresso da mentoria" altura="h-56" />}>
+          <Suspense fallback={<Carregando icone={CircleDot} titulo={`Progresso da ${palavra}`} altura="h-56" />}>
             <SecaoProgresso mentorada={mentorada} />
           </Suspense>
         </div>
 
         {/* Depois de ver o que já aconteceu, o caminho natural é querer marcar
             a próxima: é aqui que o HUB faz falta. */}
-        <Convite hubHref={`/mentoradas/${mentorada.id}/tutorias`} soHub comHub={temHub(produto)} />
+        {comTutorias || convidaParaOHub(produto) ? (
+          <Convite hubHref={`/mentoradas/${mentorada.id}/tutorias`} soHub comHub={comTutorias} />
+        ) : null}
       </div>
     </div>
   );

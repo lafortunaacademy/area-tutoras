@@ -46,9 +46,9 @@ export function produtoDaCliente(nome: string): Produto {
 /**
  * O HUB de tutoras aparece na área dela?
  *
- * Quem não tem fica sem a seção no menu e sem a contagem de tutorias, mas
- * continua vendo o convite para conhecer o HUB: para ela é um convite, não um
- * atalho para o que já é dela.
+ * Quem não tem fica sem a seção no menu, sem a contagem de tutorias e sem a
+ * aba de tutorias dentro das sessões: para ela a mentoria inteira é com a
+ * Fernanda, e tutora não faz parte do que foi vendido.
  *
  * Produto desconhecido ou sem vínculo cai no 'outro', e aí o HUB aparece: é o
  * que a área sempre mostrou, e esconder uma parte por falta de cadastro seria
@@ -57,9 +57,28 @@ export function produtoDaCliente(nome: string): Produto {
 export const temHub = (produto: Produto): boolean =>
   produto !== 'partner-advisor' && produto !== 'consultoria';
 
+/**
+ * O convite para conhecer o HUB aparece?
+ *
+ * Só na Advisor, que é My Partner e pode querer tutoria um dia. Na Consultoria
+ * não: ali a entrega é sessão com a Fernanda, tutora não faz parte do que foi
+ * vendido, e convidar seria oferecer o que não é daquele produto.
+ */
+export const convidaParaOHub = (produto: Produto): boolean => produto === 'partner-advisor';
+
 /** A call SOS é combinado da My Partner, nas duas versões. */
 export const temSos = (produto: Produto): boolean =>
   produto === 'partner-hub' || produto === 'partner-advisor';
+
+/**
+ * Como o trabalho se chama na tela dela.
+ *
+ * Consultoria não é mentoria, e a cliente que comprou consultoria não deve ler
+ * "Progresso da mentoria" na própria área. É uma palavra só, mas é a palavra
+ * do que ela contratou.
+ */
+export const comoSeChama = (produto: Produto): 'consultoria' | 'mentoria' =>
+  produto === 'consultoria' ? 'consultoria' : 'mentoria';
 
 /** Quantas calls SOS ela pode acionar no ano. */
 export const SOS_NO_ANO = 4;

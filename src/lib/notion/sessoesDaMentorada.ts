@@ -20,7 +20,7 @@ import { nomesDasTutoras } from './tutora';
 import { lerBlocos, type BlocoSimples } from './blocks';
 import { especialidadesDasTutoras } from './hub';
 import { comAsBasesDeDentro } from './pilares';
-import { guardado } from './cache';
+import { guardado, SESSOES } from './cache';
 
 /**
  * As sessões da mentorada, da base "Acompanhamento de clientes" — a mesma do
@@ -159,6 +159,59 @@ export const sessoesPorCiclo = cache(async (mentorada: Mentorada): Promise<{ cic
   const ciclos = ordenarCiclos([...new Set(sessoes.map((s) => s.ciclo).filter(Boolean))]);
   return { ciclos, sessoes };
 });
+
+/**
+ * As sessões de todas as mentoradas de uma vez, por mentorada.
+ *
+ * A base de tutorias inteira numa leitura só, em vez de uma consulta filtrada
+ * por mentorada. São mais de mil linhas, que vêm em doze idas ao controle;
+ * perguntar de uma em uma era uma ida por mentorada, e o controle atende umas
+ * três por segundo. Numa tela que lê a carteira toda, a diferença é de dezenas
+ * de segundos.
+ *
+ * Guardada por dois minutos, como as outras leituras de sessão.
+ */
+const sessoesPorAreaGuardadas = guardado(
+  'tutorias-por-area',
+  async (): Promise<Record<string, SessaoDaLista[]>> => {
+    const dbId = await resolverDatabaseId('tutorias');
+    const [linhas, nomes] = await Promise.all([
+      queryDatabase(dbId, { limite: 2000 }),
+      nomesDasTutoras(),
+    ]);
+    const cores = await coresDosTipos();
+
+    // Objeto, e não Map: o que o `guardado` guarda vai e volta como JSON, e um
+    // Map voltaria vazio.
+    const porArea: Record<string, SessaoDaLista[]> = {};
+    for (const p of linhas) {
+      const sessao = paraSessao(p, nomes, cores);
+      for (const area of relationIds(p, TUTORIA.mentorada)) {
+        const k = normalizarId(area);
+        (porArea[k] ??= []).push(sessao);
+      }
+    }
+    return porArea;
+  },
+  SESSOES,
+);
+
+export async function sessoesDeTodas(
+  mentoradas: Mentorada[],
+): Promise<Map<string, { ciclos: string[]; sessoes: SessaoDaLista[] }>> {
+  const porArea = await sessoesPorAreaGuardadas();
+
+  const porMentorada = new Map<string, { ciclos: string[]; sessoes: SessaoDaLista[] }>();
+  for (const m of mentoradas) {
+    const dela = m.areaDaClienteIds.flatMap((id) => porArea[normalizarId(id)] ?? []);
+    const sessoes = ordenar(dela);
+    porMentorada.set(m.id, {
+      ciclos: ordenarCiclos([...new Set(sessoes.map((s) => s.ciclo).filter(Boolean))]),
+      sessoes,
+    });
+  }
+  return porMentorada;
+}
 
 /**
  * As sessões de um ciclo (por padrão o atual) separadas por

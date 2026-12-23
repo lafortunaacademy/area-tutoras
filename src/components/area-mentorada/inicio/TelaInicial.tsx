@@ -99,6 +99,7 @@ export function Medidores({
   tarefas,
   seletor,
   comTutorias = true,
+  palavra = 'mentoria',
 }: {
   mentoradaId: string;
   tutorias: DadosDaTelaInicial['tutorias'];
@@ -108,6 +109,8 @@ export function Medidores({
    * dividem a largura.
    */
   comTutorias?: boolean;
+  /** "mentoria" ou "consultoria", conforme o produto dela. */
+  palavra?: 'consultoria' | 'mentoria';
   horas: DadosDaTelaInicial['horas'];
   /** Quantas tarefas são e quantas já estão feitas. */
   tarefas: { total: number; feitas: number };
@@ -146,7 +149,7 @@ export function Medidores({
           <Medidor
             preenchido={tarefas.total > 0 ? (tarefas.feitas / tarefas.total) * 100 : 0}
             dentro={`${tarefas.feitas}/${tarefas.total}`}
-            rotulo="Tarefas da mentoria"
+            rotulo={`Tarefas da ${palavra}`}
             legenda={[`${tarefas.feitas} ${tarefas.feitas === 1 ? 'feita' : 'feitas'}`, `${aFazer} a fazer`]}
             href="#tarefas"
           />
@@ -165,10 +168,13 @@ export function RestoDaTelaInicial({
   tarefasDeExemplo,
   tarefas,
   comHub = true,
+  convida = true,
 }: {
   mentoradaId: string;
   /** O HUB faz parte do produto dela? Muda o convite lá embaixo. */
   comHub?: boolean;
+  /** Mostra o cartão do HUB? Na Consultoria não: tutora não é daquele produto. */
+  convida?: boolean;
   encontros: DadosDaTelaInicial['encontros'];
   areas: DadosDaTelaInicial['areas'];
   projetos: DadosDaTelaInicial['projetos'];
@@ -287,7 +293,7 @@ export function RestoDaTelaInicial({
         </Cartao>
       ) : null}
 
-      <Convite hubHref={`/mentoradas/${mentoradaId}/tutorias`} comHub={comHub} />
+      {convida ? <Convite hubHref={`/mentoradas/${mentoradaId}/tutorias`} comHub={comHub} /> : null}
     </>
   );
 }

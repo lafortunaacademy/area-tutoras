@@ -13,11 +13,17 @@ export function SessoesEmAbas({
   mentoradaId,
   sessoes,
   dona,
+  comTutorias = true,
 }: {
   mentoradaId: string;
   sessoes: SessaoDaLista[];
   /** Nome de quem conduz as sessões da mentoria (a primeira aba). */
   dona: string;
+  /**
+   * O produto dela tem tutoria? Sem HUB não tem, e aí não há o que separar:
+   * sai a divisão e fica a lista, que é a mentoria inteira dela.
+   */
+  comTutorias?: boolean;
 }) {
   // Quem manda é a propriedade "Sessão ": o que está marcado como Tutoria é
   // tutoria, mesmo antes de a tutora ser escolhida. Sem o tipo preenchido,
@@ -39,6 +45,10 @@ export function SessoesEmAbas({
     dasTutoras.some((s) => s.id.replace(/-/g, '') === pedida) ? 'tutoras' : 'dona',
   );
   const atual = ABAS.find((a) => a.chave === aba)!;
+
+  if (!comTutorias) {
+    return <ListaDeSessoes mentoradaId={mentoradaId} sessoes={sessoes} />;
+  }
 
   return (
     <div>

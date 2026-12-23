@@ -75,8 +75,13 @@ export const MENTORADA = {
    * Relação para "Produtos La Fortuna": o produto que a cliente comprou, com a
    * edição ("My Partner 2025", "Pronta 2026/2027"). É a fonte certa do produto.
    * Enquanto estiver vazia, quem responde é `mentoria`.
+   *
+   * O nome da coluna é "Produto atual", com o "atual". Estava escrito só
+   * "Produto" aqui, e o Notion devolve `undefined` para coluna que não existe:
+   * a relação parecia vazia em todas as 98 áreas, e todas caíam no campo
+   * Mentoria, que não distingue HUB de Advisor nem conhece a Consultoria.
    */
-  produto: 'Produto',
+  produto: 'Produto atual',
   /** Horas do ano com a Fernanda. Vazio quer dizer o padrão combinado. */
   bancoDeHoras: 'Banco de horas',
   /** Começo e fim da mentoria, num período só. Vazio não aparece na tela. */

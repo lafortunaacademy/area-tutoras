@@ -7,8 +7,8 @@ import { resolverDatabaseId } from './resolver';
 import { normalizarId } from './carteira';
 import { cicloMaisRecente } from './sessoesDaMentorada';
 import { mentoradasDoModeloNovo } from './modelo';
-import { sessoesPorCiclo } from './sessoesDaMentorada';
-import { tarefasDaMentorada } from './tarefas';
+import { sessoesDeTodas, type SessaoDaLista } from './sessoesDaMentorada';
+import { tarefasDaBaseAntiga, tarefasPorCliente, type TarefaDaMentoria } from './tarefas';
 import { hojeEmSaoPaulo } from '@/lib/hoje';
 
 /**
@@ -60,6 +60,8 @@ export type VisaoGeral = {
   mentoradas: ResumoDaMentorada[];
 };
 
+type SessoesDaMentorada = { ciclos: string[]; sessoes: SessaoDaLista[] };
+
 const EM_PARALELO = 3;
 const AGENDADO = 'Agendado';
 /** O status com que a Fernanda marca, no Notion, a sessão que ainda precisa de data. */
@@ -69,16 +71,27 @@ export async function visaoGeral(): Promise<VisaoGeral> {
   const mentoradas = await mentoradasDoModeloNovo();
   const hoje = hojeEmSaoPaulo();
   const ciclo = await cicloMaisRecente();
-  const [briefings, handsOff] = await Promise.all([
+
+  // Tudo o que dá para ler em bloco é lido em bloco. Esta tela olha a carteira
+  // inteira: perguntar sessão, tarefa, briefing e hands-off de uma em uma eram
+  // dezenas de idas ao controle, que atende umas três por segundo, e era por
+  // isso que ela demorava tanto a aparecer.
+  const [briefings, handsOff, sessoesDelas, tarefasCentrais] = await Promise.all([
     paresComBriefing().catch(() => new Set<string>()),
     handsOffPorMentorada().catch(() => new Map<string, number>()),
+    sessoesDeTodas(mentoradas).catch(() => new Map<string, SessoesDaMentorada>()),
+    tarefasPorCliente().catch(() => new Map<string, TarefaDaMentoria[]>()),
   ]);
 
   const resumos: ResumoDaMentorada[] = [];
   for (let i = 0; i < mentoradas.length; i += EM_PARALELO) {
     resumos.push(
       ...(await Promise.all(
-        mentoradas.slice(i, i + EM_PARALELO).map((m) => resumir(m, hoje, ciclo, briefings, handsOff)),
+        mentoradas
+          .slice(i, i + EM_PARALELO)
+          .map((m) =>
+            resumir(m, hoje, ciclo, briefings, handsOff, sessoesDelas.get(m.id) ?? null, tarefasCentrais),
+          ),
       )),
     );
   }
@@ -137,11 +150,14 @@ async function resumir(
   cicloDoControle: string,
   briefings: Set<string>,
   handsOff: Map<string, number>,
+  sessoes: SessoesDaMentorada | null,
+  tarefasCentrais: Map<string, TarefaDaMentoria[]>,
 ): Promise<ResumoDaMentorada> {
-  const [sessoes, tarefas] = await Promise.all([
-    sessoesPorCiclo(m).catch(() => null),
-    tarefasDaMentorada(m.id).catch(() => null),
-  ]);
+  // A base central já veio inteira. Só quem não tem nada lá é procurado na
+  // base antiga dela, que é uma ida a mais e hoje são pouquíssimas.
+  const daCentral = tarefasCentrais.get(normalizarId(m.id)) ?? [];
+  const tarefas =
+    daCentral.length > 0 ? daCentral : await tarefasDaBaseAntiga(m.id, true).catch(() => null);
 
   // O ciclo é o dela, não o do controle: cada mentorada anda no seu ritmo, e
   // olhar um ciclo em que ela não tem nada mostraria uma tela de zeros.

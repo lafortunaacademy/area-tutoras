@@ -7,7 +7,7 @@ import {
   FolderKanban,
 } from 'lucide-react';
 import type { Mentorada } from '@/lib/notion/carteira';
-import { porQuantidade, temHub } from '@/lib/produto';
+import { comoSeChama, convidaParaOHub, porQuantidade, temHub } from '@/lib/produto';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
 import { planejamento } from '@/lib/notion/mentorada';
 import { progressoDaMentoria, type TutoriasPorTutora } from '@/lib/notion/jornada';
@@ -145,6 +145,7 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
   const porHoras = banco?.modo === 'horas';
   // Produto sem HUB não tem tutoria: a coluna delas sai da tela inteira.
   const comTutorias = banco ? temHub(banco.produto) : true;
+  const palavra = comoSeChama(banco?.produto ?? 'outro');
   const porTipoDaFernanda: Fatia[] = porHoras
     ? [
         { rotulo: 'Usadas', total: banco!.usadas, cor: 'var(--marca)' },
@@ -161,7 +162,7 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
   return (
     <Bloco
       icone={CircleDot}
-      titulo="Progresso da mentoria"
+      titulo={`Progresso da ${palavra}`}
       descricao={
         comTutorias
           ? 'Quantas tutorias e quantas sessões com a Fernanda já aconteceram neste ciclo, e quantas ainda faltam.'
@@ -251,7 +252,11 @@ export async function SecaoSessoes({
   anoPedido?: string;
   detalhar: boolean;
 }) {
-  const dados = await sessoesPorCiclo(mentorada).catch((e) => e as Error);
+  const [dados, produto] = await Promise.all([
+    sessoesPorCiclo(mentorada).catch((e) => e as Error),
+    produtoDaMentorada(mentorada.mentoria, mentorada.produtoIds).catch(() => 'outro' as const),
+  ]);
+  const comTutorias = temHub(produto);
   const todas = dados instanceof Error ? [] : dados.sessoes;
 
   const anos = anosComSessao(todas);
@@ -264,7 +269,11 @@ export async function SecaoSessoes({
     <Bloco
       icone={Video}
       titulo="Todas as sessões"
-      descricao="Todas as suas sessões, separadas entre quem conduz."
+      descricao={
+        comTutorias
+          ? 'Todas as suas sessões, separadas entre quem conduz.'
+          : 'Todas as suas sessões com a Fernanda, ano a ano.'
+      }
       acao={
         anos.length > 1 ? (
           <SeletorDeAno
@@ -282,7 +291,13 @@ export async function SecaoSessoes({
       {dados instanceof Error ? (
         <AvisoNotion erro={dados} detalhar={detalhar} />
       ) : (
-        <SessoesEmAbas key={ano} mentoradaId={mentorada.id} sessoes={sessoes} dona="Fernanda" />
+        <SessoesEmAbas
+          key={ano}
+          mentoradaId={mentorada.id}
+          sessoes={sessoes}
+          dona="Fernanda"
+          comTutorias={comTutorias}
+        />
       )}
     </Bloco>
   );
@@ -470,8 +485,11 @@ export async function SecaoTarefas({
   semMoldura = false,
   soPendentes = false,
   ano,
+  palavra = 'mentoria',
 }: {
   mentoradaId: string;
+  /** "mentoria" ou "consultoria", conforme o produto dela. */
+  palavra?: 'consultoria' | 'mentoria';
   /** Na tela inicial as tarefas já vêm dentro de um cartão, sem outro em volta. */
   semMoldura?: boolean;
   /** Na tela inicial só interessa o que falta fazer; o histórico fica na página. */
@@ -494,7 +512,7 @@ export async function SecaoTarefas({
 
   const moldura = (dentro: React.ReactNode) =>
     semMoldura ? dentro : (
-      <Bloco icone={ListChecks} titulo="Tarefas da mentoria">
+      <Bloco icone={ListChecks} titulo={`Tarefas da ${palavra}`}>
         {dentro}
       </Bloco>
     );
@@ -749,6 +767,7 @@ export async function SecaoMedidores({ mentorada }: { mentorada: Mentorada }) {
       horas={medidorDaFernanda(banco)}
       tarefas={{ total: doAno.length, feitas: doAno.filter((t) => t.feita).length }}
       comTutorias={banco ? temHub(banco.produto) : true}
+      palavra={comoSeChama(banco?.produto ?? 'outro')}
     />
   );
 }
@@ -830,8 +849,17 @@ export async function SecaoResumo({ mentorada }: { mentorada: Mentorada }) {
       encontros={encontros}
       areas={areas}
       projetos={emAndamento}
-      tarefas={<SecaoTarefas mentoradaId={mentorada.id} semMoldura soPendentes ano={ano} />}
+      tarefas={
+        <SecaoTarefas
+          mentoradaId={mentorada.id}
+          semMoldura
+          soPendentes
+          ano={ano}
+          palavra={comoSeChama(produto)}
+        />
+      }
       comHub={temHub(produto)}
+      convida={temHub(produto) || convidaParaOHub(produto)}
     />
   );
 }

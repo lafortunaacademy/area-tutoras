@@ -34,6 +34,20 @@ export type TarefaDaMentoria = {
 
 const chave = (mentoradaId: string) => `tarefas:${mentoradaId}`;
 
+/**
+ * "Esta mentorada não tem base antiga" também é resposta, e vale guardar.
+ *
+ * Sem isto, toda visita refazia a procura — descer a página, achar a caixa de
+ * tarefas, achar a base dentro — para cada mentorada que simplesmente não tem
+ * base antiga, que hoje são quase todas. Na Visão geral isso era uma procura
+ * por mentorada, a cada visita, e era o que mais atrasava a tela.
+ *
+ * Guardado como id vazio. Reconferido de semana em semana, porque base antiga
+ * ninguém cria mais: se alguma aparecer, uma semana é espera de sobra.
+ */
+const SEM_BASE = '';
+const RECONFERIR_SEM_BASE_MS = 7 * 24 * 60 * 60 * 1000;
+
 const ordenar = (lista: TarefaDaMentoria[]) =>
   // Pendentes primeiro, pelo prazo mais próximo; sem prazo no fim de cada grupo.
   lista.sort(
@@ -54,6 +68,51 @@ async function daBaseCentral(mentoradaId: string): Promise<TarefaDaMentoria[]> {
 }
 
 /**
+ * As tarefas da base central de todas as clientes, agrupadas por cliente.
+ *
+ * Uma leitura só. Perguntar de uma em uma era uma ida ao controle por
+ * mentorada, e numa tela que lê a carteira inteira isso é dezenas de idas que
+ * cabem numa. Quem não aparecer aqui não tem tarefa na base central — pode ter
+ * na base antiga, que continua sendo lida à parte.
+ */
+export const tarefasPorCliente = cache(async (): Promise<Map<string, TarefaDaMentoria[]>> => {
+  const dbId = await resolverDatabaseId('tarefas');
+  const linhas = await queryDatabase(dbId, { limite: 1000 });
+
+  const porCliente = new Map<string, TarefaDaMentoria[]>();
+  for (const p of linhas) {
+    const tarefa = paraTarefa(p);
+    for (const cliente of relationIds(p, TAREFAS.cliente)) {
+      const k = normalizarId(cliente);
+      porCliente.set(k, [...(porCliente.get(k) ?? []), tarefa]);
+    }
+  }
+  for (const lista of porCliente.values()) ordenar(lista);
+  return porCliente;
+});
+
+/**
+ * As tarefas da base antiga dela, quando existe. Separada para quem já leu a
+ * base central em bloco não ter de lê-la de novo, uma vez por mentorada.
+ *
+ * `semProcurar` serve às telas que olham a carteira inteira: ali vale só o que
+ * já está sabido, porque procurar a base de uma cliente é descer a página dela
+ * inteira, uns dez segundos, e trinta clientes por cinco minutos de espera é o
+ * tipo de conta que faz a tela não abrir. Na página de cada uma a procura
+ * acontece normalmente, uma vez, e fica guardada para todo mundo.
+ */
+export async function tarefasDaBaseAntiga(
+  mentoradaId: string,
+  semProcurar = false,
+): Promise<TarefaDaMentoria[] | null> {
+  return comBase(
+    mentoradaId,
+    async (baseId) => ordenar((await queryDatabase(baseId, { limite: 500 })).map(paraTarefa)),
+    semProcurar,
+  );
+}
+
+/**
  * Guardada pela duração de uma tela só (`cache` do React).
  *
  * A mesma leitura era pedida várias vezes ao montar uma página — cada bloco
@@ -65,16 +124,7 @@ export const tarefasDaMentorada = cache(async (mentoradaId: string): Promise<Tar
   const central = await daBaseCentral(mentoradaId).catch(() => null);
   if (central && central.length > 0) return central;
 
-  const antigas = await comBase(mentoradaId, async (baseId) =>
-    (await queryDatabase(baseId, { limite: 500 }))
-      .map(paraTarefa)
-      .sort(
-        (a, b) =>
-          Number(a.feita) - Number(b.feita) ||
-          (a.prazo ?? '9999').localeCompare(b.prazo ?? '9999') ||
-          a.tarefa.localeCompare(b.tarefa),
-      ),
-  );
+  const antigas = await tarefasDaBaseAntiga(mentoradaId);
 
   // Sem base antiga e sem linhas na central: a mentorada simplesmente não tem
   // tarefa, que é diferente de não ter conseguido ler.
@@ -176,8 +226,12 @@ function paraTarefa(p: NotionPage): TarefaDaMentoria {
 }
 
 /** Roda `fn` com o ID da base; se a base sumiu no Notion, redescobre uma vez. */
-async function comBase<T>(mentoradaId: string, fn: (baseId: string) => Promise<T>): Promise<T | null> {
-  const baseId = await idDaBase(mentoradaId);
+async function comBase<T>(
+  mentoradaId: string,
+  fn: (baseId: string) => Promise<T>,
+  semProcurar = false,
+): Promise<T | null> {
+  const baseId = await idDaBase(mentoradaId, false, semProcurar);
   if (!baseId) return null;
   try {
     return await fn(baseId);
@@ -189,21 +243,36 @@ async function comBase<T>(mentoradaId: string, fn: (baseId: string) => Promise<T
   }
 }
 
-async function idDaBase(mentoradaId: string, redescobrir = false): Promise<string | null> {
+async function idDaBase(
+  mentoradaId: string,
+  redescobrir = false,
+  semProcurar = false,
+): Promise<string | null> {
   const db = supabaseAdmin();
   if (!redescobrir) {
     const { data: salva } = await db
       .from('notion_resolved_ids')
-      .select('notion_id')
+      .select('notion_id, resolved_at')
       .eq('section_key', chave(mentoradaId))
       .maybeSingle();
     if (salva?.notion_id) return salva.notion_id;
+    if (salva && Date.now() - new Date(salva.resolved_at).getTime() < RECONFERIR_SEM_BASE_MS) {
+      return null;
+    }
+    if (semProcurar) return null;
   }
 
   const pagina = await paginaDaAreaDeMembros(mentoradaId);
   const callout = pagina ? await acharFilho(pagina, (b) => ehCallout(b, AREA_DE_MEMBROS.calloutTarefas)) : null;
   const base = callout ? await acharFilho(callout.id, (b) => b.type === 'child_database') : null;
-  if (!base) return null;
+  if (!base) {
+    await db.from('notion_resolved_ids').upsert({
+      section_key: chave(mentoradaId),
+      notion_id: SEM_BASE,
+      resolved_at: new Date().toISOString(),
+    });
+    return null;
+  }
 
   await db
     .from('notion_resolved_ids')
