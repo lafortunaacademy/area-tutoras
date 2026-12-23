@@ -2,7 +2,6 @@ import { Suspense } from 'react';
 import { CircleDot, Video } from 'lucide-react';
 import { Bloco } from '@/components/area-mentorada/Bloco';
 import { ColunaDoProgresso } from '@/components/area-mentorada/ColunaDoProgresso';
-import { CallsSos } from '@/components/area-mentorada/CallsSos';
 import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
 import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
@@ -88,6 +87,11 @@ export default function PreviaDoProcesso() {
                 aRealizar={POR_HORAS ? emHoras(BANCO.livres) : SESSOES_A_REALIZAR}
                 rotuloRealizadas={POR_HORAS ? 'usadas' : undefined}
                 rotuloARealizar={POR_HORAS ? 'livres' : undefined}
+                extra={
+                  BANCO.sosTotal > 0
+                    ? { valor: `${BANCO.sosUsados}/${BANCO.sosTotal}`, rotulo: 'calls SOS' }
+                    : undefined
+                }
               />
               <div className="mt-6">
                 <DonutTutoras
@@ -104,13 +108,16 @@ export default function PreviaDoProcesso() {
                   }
                 />
               </div>
-              {BANCO.sosTotal > 0 ? (
-                <div className="mt-6">
-                  <CallsSos usadas={BANCO.sosUsados} total={BANCO.sosTotal} />
-                </div>
-              ) : null}
+
             </section>
           </div>
+
+          {BANCO.sosTotal > 0 ? (
+            <p className="mt-6 border-t border-borda pt-4 text-[13px] text-texto-suave">
+              As calls SOS são à parte: a ligação de 30 minutos não ocupa vaga nem desconta do banco
+              de horas.
+            </p>
+          ) : null}
         </Bloco>
 
         <Convite hubHref="/previa/tutorias" soHub />

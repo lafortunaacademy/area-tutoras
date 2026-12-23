@@ -36,7 +36,6 @@ import { Bloco } from '@/components/area-mentorada/Bloco';
 import { fatiasPorTipo, montarFatias, type Fatia } from '@/components/area-mentorada/fatias';
 import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
 import { ColunaDoProgresso } from '@/components/area-mentorada/ColunaDoProgresso';
-import { CallsSos } from '@/components/area-mentorada/CallsSos';
 import { anoSelecionado, anosDisponiveis } from '@/components/area-mentorada/financeiro';
 import { LinhaDoTempo } from '@/components/area-mentorada/LinhaDoTempo';
 import { Tarefas } from '@/components/area-mentorada/Tarefas';
@@ -199,6 +198,13 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
                 aRealizar={porHoras ? emHoras(banco!.livres) : contar(progresso.porTutora.aRealizar, true)}
                 rotuloRealizadas={porHoras ? 'usadas' : undefined}
                 rotuloARealizar={porHoras ? 'livres' : undefined}
+                extra={
+                  banco && banco.sosTotal > 0
+                    ? { valor: `${banco.sosUsados}/${banco.sosTotal}`, rotulo: 'calls SOS' }
+                    : banco && banco.sosUsados > 0
+                      ? { valor: String(banco.sosUsados), rotulo: 'calls SOS' }
+                      : undefined
+                }
               />
               <div className="mt-6">
                 <DonutTutoras
@@ -207,15 +213,18 @@ export async function SecaoProgresso({ mentorada }: { mentorada: Mentorada }) {
                   unidade={porHoras ? { singular: 'hora', plural: 'horas', horas: true } : undefined}
                 />
               </div>
-              {/* As calls SOS ficam junto da Fernanda, que é quem atende, e
-                  embaixo da rosca, que é do banco: elas não entram nele. */}
-              {banco && (banco.sosTotal > 0 || banco.sosUsados > 0) ? (
-                <div className="mt-6">
-                  <CallsSos usadas={banco.sosUsados} total={banco.sosTotal} />
-                </div>
-              ) : null}
+
             </section>
           </div>
+
+          {/* A regra da SOS, uma linha só, embaixo das duas colunas: ela vale
+              para o quadro inteiro e não é de nenhuma das duas. */}
+          {banco && (banco.sosTotal > 0 || banco.sosUsados > 0) ? (
+            <p className="mt-6 border-t border-borda pt-4 text-[13px] text-texto-suave">
+              As calls SOS são à parte: a ligação de 30 minutos não ocupa vaga nem desconta do banco
+              de horas.
+            </p>
+          ) : null}
         </>
       ) : (
         <p className="py-6 text-center text-sm text-texto-suave">Não foi possível carregar as sessões agora.</p>
