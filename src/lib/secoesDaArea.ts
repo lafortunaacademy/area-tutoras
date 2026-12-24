@@ -63,7 +63,6 @@ export const SECOES_DA_MENTORADA: SecaoMenu[] = [
     icone: 'processo',
     filhos: [
       { rotulo: 'Todas as sessões', rota: 'processo', ancora: 'sessoes' },
-      { rotulo: 'Avaliações', rota: 'processo', ancora: 'avaliacoes' },
       { rotulo: 'Progresso da mentoria', rota: 'processo', ancora: 'progresso' },
     ],
   },

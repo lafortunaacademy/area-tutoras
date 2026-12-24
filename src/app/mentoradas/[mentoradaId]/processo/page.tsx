@@ -1,11 +1,11 @@
 import { Suspense } from 'react';
-import { CircleDot, Star, Video } from 'lucide-react';
+import { CircleDot, Video } from 'lucide-react';
 import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
 import { comoSeChama, temHub } from '@/lib/produto';
-import { Carregando, SecaoAvaliacoes, SecaoProgresso, SecaoSessoes } from '../secoes';
+import { Carregando, SecaoProgresso, SecaoSessoes } from '../secoes';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,24 +55,15 @@ export default async function ProcessoPage({
       <div className="mt-6 space-y-4">
         <div id="sessoes" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={Video} titulo="Todas as sessões" altura="h-48" />}>
-            <SecaoSessoes mentorada={mentorada} anoPedido={anoPedido} detalhar={visitante.admin} />
+            <SecaoSessoes
+              mentorada={mentorada}
+              anoPedido={anoPedido}
+              detalhar={visitante.admin}
+              comAvaliacao={!visitante.admin}
+            />
           </Suspense>
         </div>
 
-        {/* Logo depois da lista: ela acabou de ver o que aconteceu, e é aí
-            que lembra como foi.
-
-            Só para ela. O que as clientes escrevem é assunto do time, não parte
-            da área de cada uma: quem administra lê tudo junto em
-            /mentoradas/avaliacoes, e aqui dentro nem vê o quadro. Assim ninguém
-            esbarra na opinião de uma cliente com a tela dela aberta ao lado. */}
-        {visitante.admin ? null : (
-          <div id="avaliacoes" className="scroll-mt-6">
-            <Suspense fallback={<Carregando icone={Star} titulo="Avaliações" altura="h-40" />}>
-              <SecaoAvaliacoes mentorada={mentorada} anoPedido={anoPedido} />
-            </Suspense>
-          </div>
-        )}
 
         <div id="progresso" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={CircleDot} titulo={`Progresso da ${palavra}`} altura="h-56" />}>

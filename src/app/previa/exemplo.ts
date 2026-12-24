@@ -416,6 +416,17 @@ const SESSOES_FORA_DE_ORDEM = [
   ses('t12', 'Tutoria 12 | Financeiro', 'Tutoria', 'nadjia', '2026-12-17', 1.5, false),
 ];
 
+/**
+ * As notas de exemplo, para a coluna das estrelas ter o que mostrar: algumas
+ * avaliadas, uma com comentário, e as outras em branco à espera.
+ */
+export const AVALIACOES_DE_EXEMPLO: Record<string, { nota: number; comentario: string }> = {
+  t7: { nota: 5, comentario: 'Saí com o próximo passo escrito, que é o que eu mais precisava.' },
+  t6: { nota: 4, comentario: '' },
+  t5: { nota: 5, comentario: '' },
+  f1: { nota: 5, comentario: '' },
+};
+
 /** A mesma ordem da área de verdade: o que vem primeiro em cima, pela data. */
 export const SESSOES = [...SESSOES_FORA_DE_ORDEM].sort(
   (a, b) =>

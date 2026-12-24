@@ -258,16 +258,35 @@ export async function SecaoSessoes({
   mentorada,
   anoPedido,
   detalhar,
+  comAvaliacao,
 }: {
   mentorada: Mentorada;
   /** Ano escolhido nos botões; sem ele, o mais recente em que ela tem sessão. */
   anoPedido?: string;
   detalhar: boolean;
+  /**
+   * As estrelas entram na linha de cada sessão realizada?
+   *
+   * Só para a própria cliente. Quem administra vê a mesma lista sem a coluna:
+   * a opinião dela sobre a tutora não é parte da área dela, e mora junta em
+   * /mentoradas/avaliacoes.
+   */
+  comAvaliacao: boolean;
 }) {
-  const [dados, produto] = await Promise.all([
+  const [dados, produto, avaliacoes] = await Promise.all([
     sessoesPorCiclo(mentorada).catch((e) => e as Error),
     produtoDaMentorada(mentorada.mentoria, mentorada.produtoIds).catch(() => 'outro' as const),
+    comAvaliacao
+      ? avaliacoesDaMentorada(mentorada.id).catch(() => new Map<string, Avaliacao>())
+      : null,
   ]);
+
+  // Mapa não atravessa para o cliente; vai como objeto comum.
+  const notas = avaliacoes
+    ? Object.fromEntries(
+        [...avaliacoes].map(([id, a]) => [id, { nota: a.nota, comentario: a.comentario }]),
+      )
+    : undefined;
   const comTutorias = temHub(produto);
   const todas = dados instanceof Error ? [] : dados.sessoes;
 
@@ -309,6 +328,7 @@ export async function SecaoSessoes({
           sessoes={sessoes}
           dona="Fernanda"
           comTutorias={comTutorias}
+          avaliacoes={comAvaliacao ? (notas ?? {}) : undefined}
         />
       )}
     </Bloco>

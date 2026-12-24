@@ -24,6 +24,7 @@ export function AvaliarSessao({
   pergunta,
   cabecalho,
   realce = false,
+  compacto = false,
   demonstracao = false,
 }: {
   mentoradaId: string;
@@ -48,6 +49,13 @@ export function AvaliarSessao({
    * o que fez.
    */
   realce?: boolean;
+  /**
+   * Só as estrelas, pequenas, sem o campo de comentário.
+   *
+   * É o que cabe numa célula da tabela de sessões. O comentário fica onde há
+   * espaço para escrever: dentro da sessão aberta e na faixa do Início.
+   */
+  compacto?: boolean;
   /**
    * Na prévia as estrelas acendem e nada é gravado: ali não existe cliente
    * nem sessão. Mostrar o desenho parado venderia menos do que a peça é.
@@ -98,6 +106,51 @@ export function AvaliarSessao({
 
   const acesa = (estrela: number) => estrela <= (sobrevoada || mostrada);
 
+  const estrelas = (
+    <div className="flex items-center gap-0.5" onMouseLeave={() => setSobrevoada(0)}>
+      {[1, 2, 3, 4, 5].map((estrela) => (
+        <button
+          key={estrela}
+          type="button"
+          disabled={salvando}
+          onClick={() => escolher(estrela)}
+          onMouseEnter={() => setSobrevoada(estrela)}
+          onFocus={() => setSobrevoada(estrela)}
+          onBlur={() => setSobrevoada(0)}
+          aria-label={`${estrela} ${estrela === 1 ? 'estrela' : 'estrelas'}`}
+          aria-pressed={mostrada === estrela}
+          className={`rounded transition disabled:opacity-50 ${compacto ? 'p-px' : 'p-0.5'}`}
+        >
+          <Star
+            size={compacto ? 15 : 22}
+            strokeWidth={1.5}
+            className={acesa(estrela) ? 'fill-destaque text-destaque' : 'text-texto-suave'}
+          />
+        </button>
+      ))}
+    </div>
+  );
+
+  // Na linha da sessão não há onde escrever, e a linha já é estreita: ficam as
+  // estrelas e mais nada. O erro, se houver, cabe embaixo em letra miúda.
+  if (compacto) {
+    return (
+      <div>
+        {/* O amarelo fica colado nas estrelas, e não na célula em volta: aqui
+            ele acompanha o clique, enquanto o de fora só mudaria quando o
+            servidor respondesse e a página se refizesse. */}
+        <div
+          className={`inline-flex rounded-lg transition-colors ${
+            realce && mostrada === 0 ? 'bg-andamento-suave px-2 py-1' : 'px-2 py-1'
+          }`}
+        >
+          {estrelas}
+        </div>
+        {erro ? <p className="mt-1 text-[11px] text-parado">{erro}</p> : null}
+      </div>
+    );
+  }
+
   // A moldura some com a nota, não com a resposta do servidor: `mostrada` já
   // carrega o clique otimista.
   const moldura = realce
@@ -116,28 +169,7 @@ export function AvaliarSessao({
       <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
         {cabecalho ? <div className="min-w-0 leading-snug sm:flex-1">{cabecalho}</div> : null}
 
-        <div className="flex items-center gap-1" onMouseLeave={() => setSobrevoada(0)}>
-          {[1, 2, 3, 4, 5].map((estrela) => (
-            <button
-              key={estrela}
-              type="button"
-              disabled={salvando}
-              onClick={() => escolher(estrela)}
-              onMouseEnter={() => setSobrevoada(estrela)}
-              onFocus={() => setSobrevoada(estrela)}
-              onBlur={() => setSobrevoada(0)}
-              aria-label={`${estrela} ${estrela === 1 ? 'estrela' : 'estrelas'}`}
-              aria-pressed={mostrada === estrela}
-              className="rounded p-0.5 transition disabled:opacity-50"
-            >
-              <Star
-                size={22}
-                strokeWidth={1.5}
-                className={acesa(estrela) ? 'fill-destaque text-destaque' : 'text-texto-suave'}
-              />
-            </button>
-          ))}
-        </div>
+        {estrelas}
 
         {mostrada > 0 && !aberto ? (
           <button

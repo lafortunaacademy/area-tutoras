@@ -86,23 +86,13 @@ export default async function MentoradasLayout({ children }: { children: React.R
   const dela = visitante.admin ? null : mentoradas[0];
   const secoes = montarSecoes(dela ? await produtoDe(dela) : 'outro');
 
-  // No menu de quem administra o atalho "Avaliações" sai: dentro da área da
-  // cliente o quadro não existe mais, e um atalho para um bloco que não está
-  // na página leva a lugar nenhum. A lista inteira mora em /mentoradas/avaliacoes.
-  const semAvaliacoes = (secs: SecaoMenu[]): SecaoMenu[] =>
-    secs.map((sec) =>
-      sec.rota === 'processo'
-        ? { ...sec, filhos: sec.filhos?.filter((f) => f.ancora !== 'avaliacoes') }
-        : sec,
-    );
-
   const naLista = visitante.admin
     ? await Promise.all(
         mentoradas.map(async (m) => ({
           id: m.id,
           nome: m.nome,
           foto: m.foto,
-          secoes: semAvaliacoes(montarSecoes(await produtoDe(m))),
+          secoes: montarSecoes(await produtoDe(m)),
         })),
       )
     : [];

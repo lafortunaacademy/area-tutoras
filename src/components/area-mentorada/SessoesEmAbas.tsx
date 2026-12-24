@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { SessaoDaLista } from '@/lib/notion/sessoesDaMentorada';
-import { ListaDeSessoes } from './ListaDeSessoes';
+import { ListaDeSessoes, type NotaDaSessao } from './ListaDeSessoes';
 
 /**
  * As sessões do ciclo separadas como no Notion: as da Fernanda de um lado, as
@@ -14,9 +14,15 @@ export function SessoesEmAbas({
   sessoes,
   dona,
   comTutorias = true,
+  avaliacoes,
+  demonstracao = false,
 }: {
   mentoradaId: string;
   sessoes: SessaoDaLista[];
+  /** As notas dela, quando quem está olhando é a própria cliente. */
+  avaliacoes?: Record<string, NotaDaSessao>;
+  /** Na prévia as estrelas acendem e nada é gravado. */
+  demonstracao?: boolean;
   /** Nome de quem conduz as sessões da mentoria (a primeira aba). */
   dona: string;
   /**
@@ -47,7 +53,7 @@ export function SessoesEmAbas({
   const atual = ABAS.find((a) => a.chave === aba)!;
 
   if (!comTutorias) {
-    return <ListaDeSessoes mentoradaId={mentoradaId} sessoes={sessoes} />;
+    return <ListaDeSessoes mentoradaId={mentoradaId} sessoes={sessoes} avaliacoes={avaliacoes} demonstracao={demonstracao} />;
   }
 
   return (
@@ -70,7 +76,7 @@ export function SessoesEmAbas({
         ))}
       </div>
 
-      <ListaDeSessoes key={aba} mentoradaId={mentoradaId} sessoes={atual.lista} />
+      <ListaDeSessoes key={aba} mentoradaId={mentoradaId} sessoes={atual.lista} avaliacoes={avaliacoes} demonstracao={demonstracao} />
     </div>
   );
 }

@@ -1,15 +1,14 @@
 import { Suspense } from 'react';
-import { CircleDot, Star, Video } from 'lucide-react';
+import { CircleDot, Video } from 'lucide-react';
 import { Bloco } from '@/components/area-mentorada/Bloco';
 import { ColunaDoProgresso } from '@/components/area-mentorada/ColunaDoProgresso';
 import { DonutTutoras } from '@/components/area-mentorada/DonutTutoras';
 import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { Convite } from '@/components/area-mentorada/inicio/Pecas';
 import { SessoesEmAbas } from '@/components/area-mentorada/SessoesEmAbas';
-import { AvaliarSessao } from '@/components/area-mentorada/AvaliarSessao';
 import { fatiasPorTipo } from '@/components/area-mentorada/fatias';
 import { emHoras } from '@/lib/horas';
-import { BANCO, POR_TUTORA, SESSOES } from '../exemplo';
+import { AVALIACOES_DE_EXEMPLO, BANCO, POR_TUTORA, SESSOES } from '../exemplo';
 import { AvisoDaPrevia } from '../AvisoDaPrevia';
 
 /** As tutorias do exemplo: oito já aconteceram, quatro ainda vêm. */
@@ -60,48 +59,17 @@ export default function PreviaDoProcesso() {
             />
           }
         >
-          <SessoesEmAbas mentoradaId="exemplo" sessoes={SESSOES} dona="Fernanda" />
+          <SessoesEmAbas
+            mentoradaId="exemplo"
+            sessoes={SESSOES}
+            dona="Fernanda"
+            avaliacoes={AVALIACOES_DE_EXEMPLO}
+            demonstracao
+          />
         </Bloco>
 
         {/* As estrelas acendem e não gravam nada: na prévia não há cliente
             nem sessão por trás delas. */}
-        <Bloco
-          icone={Star}
-          titulo="Avaliações"
-          descricao="Conte como foi cada sessão. Só a Fernanda lê, e é assim que o time melhora."
-          acao={<span className="text-xs whitespace-nowrap text-texto-suave">2026</span>}
-        >
-          <div className="space-y-2">
-            <AvaliarSessao
-              mentoradaId="exemplo"
-              sessaoId="exemplo"
-              nota={0}
-              comentario=""
-              realce
-              demonstracao
-              cabecalho={
-                <>
-                  <p className="text-sm">Tutoria 8 | Processos</p>
-                  <p className="text-xs text-texto-suave">6 de novembro · Carolina Silva</p>
-                </>
-              }
-            />
-            <AvaliarSessao
-              mentoradaId="exemplo"
-              sessaoId="exemplo-2"
-              nota={5}
-              comentario="Saí com o próximo passo escrito, que é o que eu mais precisava."
-              realce
-              demonstracao
-              cabecalho={
-                <>
-                  <p className="text-sm">Tutoria 7 | Conteúdo</p>
-                  <p className="text-xs text-texto-suave">29 de outubro · Thana</p>
-                </>
-              }
-            />
-          </div>
-        </Bloco>
 
         <Bloco
           icone={CircleDot}

@@ -13,6 +13,7 @@ import { ProximosPassos, buscarTarefas } from '@/components/tutorias/FormularioD
 import { Tela } from './MateriaisDaTutoria';
 import { FormularioPreSessao } from './FormularioPreSessao';
 import { TutorasDaSessao } from './FotoDaTutora';
+import { AvaliarSessao } from './AvaliarSessao';
 
 /** A sessão como ela está no Notion: os blocos da página do modelo escolhido. */
 type Detalhe = { sessao: SessaoDaLista; blocos: BlocoSimples[]; podeEditar?: boolean };
@@ -72,8 +73,29 @@ const mesmoId = (a?: string | null, b?: string | null) =>
 export const dataCurta = (iso: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 
 
-/** Lista das sessões, só para ver; cada sessão abre num cartão por cima da página. */
-export function ListaDeSessoes({ mentoradaId, sessoes }: { mentoradaId: string; sessoes: SessaoDaLista[] }) {
+/** A nota que a cliente deu a uma sessão, já pronta para a tela. */
+export type NotaDaSessao = { nota: number; comentario: string };
+
+/**
+ * Lista das sessões, só para ver; cada sessão abre num cartão por cima da
+ * página.
+ *
+ * `avaliacoes` só vem quando quem está olhando é a própria cliente: é ela quem
+ * avalia, e o que ela escreve não aparece dentro da área dela para o time.
+ * Sem essa propriedade a coluna das estrelas nem existe.
+ */
+export function ListaDeSessoes({
+  mentoradaId,
+  sessoes,
+  avaliacoes,
+  demonstracao = false,
+}: {
+  mentoradaId: string;
+  sessoes: SessaoDaLista[];
+  avaliacoes?: Record<string, NotaDaSessao>;
+  /** Na prévia as estrelas acendem e nada é gravado: não há cliente por trás. */
+  demonstracao?: boolean;
+}) {
   // Link direto (?sessao=…&pagina=…): a sessão já abre, e a página de dentro
   // junto — é o link que a equipe manda para a mentorada preencher.
   const endereco = useSearchParams();
@@ -87,6 +109,11 @@ export function ListaDeSessoes({ mentoradaId, sessoes }: { mentoradaId: string; 
   // Sem filtro de status: a etiqueta de cada linha já diz o que foi realizado.
   const visiveis = sessoes;
 
+  const notaDe = (id: string): NotaDaSessao =>
+    avaliacoes?.[id.replace(/-/g, '')] ?? { nota: 0, comentario: '' };
+  /** Só sessão que já aconteceu se avalia, e só quando a lista veio. */
+  const avaliavel = (s: SessaoDaLista) => Boolean(avaliacoes) && s.realizada;
+
   return (
     <div>
       {/* No celular cada sessão é um botão: linha de tabela não abre no toque. */}
@@ -95,11 +122,14 @@ export function ListaDeSessoes({ mentoradaId, sessoes }: { mentoradaId: string; 
           <li className="rounded-xl border border-borda px-4 py-6 text-center text-sm text-texto-suave">Nenhuma sessão aqui.</li>
         ) : (
           visiveis.map((s) => (
-            <li key={s.id}>
+            <li key={s.id} className="overflow-hidden rounded-xl border border-borda bg-superficie">
+              {/* As estrelas ficam FORA deste botão, numa faixa própria embaixo.
+                  Dentro dele seriam botão dentro de botão: além de inválido, no
+                  celular um toque de raspão na estrela abriria a sessão. */}
               <button
                 type="button"
                 onClick={() => setAberta(s)}
-                className="flex w-full items-start gap-3 rounded-xl border border-borda bg-superficie px-4 py-3 text-left transition active:bg-fundo"
+                className="flex w-full items-start gap-3 px-4 py-3 text-left transition active:bg-fundo"
               >
                 <span className="min-w-0 flex-1 space-y-1.5">
                   <span className="block text-sm leading-snug font-medium">
@@ -115,6 +145,21 @@ export function ListaDeSessoes({ mentoradaId, sessoes }: { mentoradaId: string; 
                 </span>
                 <ChevronRight aria-hidden size={16} className="mt-0.5 shrink-0 text-texto-suave" />
               </button>
+
+              {avaliavel(s) ? (
+                <div className="flex items-center gap-1 border-t border-borda/60 px-4 py-1.5">
+                  <span className="text-[12px] text-texto-suave">Como foi?</span>
+                  <AvaliarSessao
+                    compacto
+                    realce
+                    mentoradaId={mentoradaId}
+                    sessaoId={s.id}
+                    nota={notaDe(s.id).nota}
+                    comentario={notaDe(s.id).comentario}
+                    demonstracao={demonstracao}
+                  />
+                </div>
+              ) : null}
             </li>
           ))
         )}
@@ -124,7 +169,7 @@ export function ListaDeSessoes({ mentoradaId, sessoes }: { mentoradaId: string; 
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b border-borda text-left">
-              {['Status', 'Sessão', 'Data', 'Tutora', ''].map((c, i) => (
+              {['Status', 'Sessão', 'Data', 'Tutora', ...(avaliacoes ? ['Como foi'] : []), ''].map((c, i) => (
                 <th key={i} className="px-4 py-1 text-[12px] font-medium whitespace-nowrap text-texto-suave">
                   {c}
                 </th>
@@ -134,7 +179,7 @@ export function ListaDeSessoes({ mentoradaId, sessoes }: { mentoradaId: string; 
           <tbody>
             {visiveis.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-sm text-texto-suave">
+                <td colSpan={avaliacoes ? 6 : 5} className="px-4 py-8 text-center text-sm text-texto-suave">
                   Nenhuma sessão aqui.
                 </td>
               </tr>
@@ -157,6 +202,27 @@ export function ListaDeSessoes({ mentoradaId, sessoes }: { mentoradaId: string; 
                   <td className="px-4 py-0.5 text-texto-suave">
                     <TutorasDaSessao equipe={s.equipe} nomes={s.tutoras} />
                   </td>
+                  {avaliacoes ? (
+                    // A linha inteira abre a sessão; esta célula não. Sem o
+                    // stopPropagation, acertar a estrela abriria o cartão por
+                    // cima da nota que ela acabou de dar.
+                    <td className="px-2 py-0.5" onClick={(e) => e.stopPropagation()}>
+                      {avaliavel(s) ? (
+                        <AvaliarSessao
+                          compacto
+                          realce
+                          mentoradaId={mentoradaId}
+                          sessaoId={s.id}
+                          nota={notaDe(s.id).nota}
+                          comentario={notaDe(s.id).comentario}
+                          demonstracao={demonstracao}
+                        />
+                      ) : (
+                        <span className="text-texto-suave/50">—</span>
+                      )}
+                    </td>
+                  ) : null}
+
                   <td className="w-8 px-2 py-0.5 text-texto-suave">
                     <ChevronRight aria-hidden size={14} />
                   </td>
@@ -171,6 +237,8 @@ export function ListaDeSessoes({ mentoradaId, sessoes }: { mentoradaId: string; 
         <CartaoSessao
           sessao={aberta}
           mentoradaId={mentoradaId}
+          avaliacao={avaliavel(aberta) ? notaDe(aberta.id) : undefined}
+          demonstracao={demonstracao}
           paginaAberta={mesmoId(aberta.id, pedida) ? paginaPedida : null}
           aoFechar={() => setAberta(null)}
         />
@@ -183,12 +251,22 @@ export function CartaoSessao({
   sessao,
   mentoradaId,
   paginaAberta,
+  avaliacao,
+  demonstracao = false,
   aoFechar,
 }: {
   sessao: SessaoDaLista;
   mentoradaId: string;
   /** Página de dentro que já abre junto (o link direto da pré-sessão). */
   paginaAberta?: string | null;
+  /**
+   * A nota dela nesta sessão, quando quem abriu é a própria cliente e a sessão
+   * já aconteceu. É aqui que o comentário tem onde ser escrito: na linha da
+   * lista cabem as estrelas e mais nada.
+   */
+  avaliacao?: { nota: number; comentario: string };
+  /** Na prévia as estrelas acendem e nada é gravado. */
+  demonstracao?: boolean;
   aoFechar: () => void;
 }) {
   const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
@@ -285,6 +363,21 @@ export function CartaoSessao({
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-5">
+          {/* Antes do conteúdo da sessão, a pergunta. Ela abriu para rever o
+              que aconteceu; é com isso na cabeça que a nota faz sentido. E não
+              espera o Notion responder: a avaliação já está em mãos. */}
+          {avaliacao ? (
+            <AvaliarSessao
+              mentoradaId={mentoradaId}
+              sessaoId={sessao.id}
+              nota={avaliacao.nota}
+              comentario={avaliacao.comentario}
+              realce
+              demonstracao={demonstracao}
+              cabecalho={<p className="text-[15px]">Como foi esta sessão?</p>}
+            />
+          ) : null}
+
           {!detalhe && !erro ? (
             <p className="flex items-center gap-2 text-sm text-texto-suave">
               <Loader2 aria-hidden size={14} className="animate-spin" />
