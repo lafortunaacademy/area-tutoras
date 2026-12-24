@@ -280,8 +280,14 @@ export async function enviarArquivo(arquivo: Blob, nome: string): Promise<string
 export async function updatePage(
   pageId: string,
   properties: Record<string, unknown>,
+  /**
+   * O que não é propriedade: `icon` e `cover`. O ícone é o retrato da cliente,
+   * e para trocá-lo é preciso mandar um `file_upload` aqui fora, porque ícone
+   * não é coluna da base.
+   */
+  extras?: { icon?: unknown; cover?: unknown },
 ): Promise<NotionPage> {
-  return call<NotionPage>(`/pages/${pageId}`, { method: 'PATCH', body: { properties } });
+  return call<NotionPage>(`/pages/${pageId}`, { method: 'PATCH', body: { properties, ...extras } });
 }
 
 export type NotionUser = {

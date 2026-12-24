@@ -1,4 +1,5 @@
 import { TelaInicial } from '@/components/area-mentorada/inicio/TelaInicial';
+import { FotoDaCliente } from '@/components/area-mentorada/inicio/MeusDados';
 import { AvaliarSessao } from '@/components/area-mentorada/AvaliarSessao';
 import { Tarefas } from '@/components/area-mentorada/Tarefas';
 import { EXEMPLO } from './exemplo';
@@ -18,13 +19,13 @@ export default function PreviaPage() {
             backgroundSize: '120px 132px',
           }}
         />
-        <div className="absolute -bottom-12 left-6 size-24 overflow-hidden rounded-full border-4 border-fundo bg-marca-suave shadow-[var(--sombra)]">
-          <span className="flex size-full items-center justify-center text-2xl text-marca">M</span>
-        </div>
+        <FotoDaCliente mentoradaId="exemplo" nome="Mentorada Exemplo" foto={null} editavel demonstracao />
       </div>
 
       <TelaInicial
         dados={EXEMPLO}
+        editavel
+        demonstracao
         // Na prévia as estrelas acendem e não gravam: não há sessão por trás.
         avaliacao={
           <AvaliarSessao

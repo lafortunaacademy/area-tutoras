@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { exigirAcessoAMentorada } from '@/lib/session';
 import { exigirMentoradaDoModeloNovo } from '@/lib/notion/guard';
-import { iniciais } from '@/lib/iniciais';
 
 import {
   MedidoresCarregando,
@@ -11,6 +10,7 @@ import {
   RestoCarregando,
   Saudacao,
 } from '@/components/area-mentorada/inicio/TelaInicial';
+import { FotoDaCliente } from '@/components/area-mentorada/inicio/MeusDados';
 import { SecaoAvaliacaoPendente, SecaoMedidores, SecaoResumo } from './secoes';
 
 export const dynamic = 'force-dynamic';
@@ -65,16 +65,14 @@ export default async function AreaDaMentoradaPage({
           }
         />
 
-        <div className="absolute -bottom-12 left-6 size-24 overflow-hidden rounded-full border-4 border-fundo bg-marca-suave shadow-[var(--sombra)]">
-          {mentorada.foto ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={mentorada.foto} alt="" className="size-full object-cover" />
-          ) : (
-            <span className="display flex size-full items-center justify-center text-2xl text-marca">
-              {iniciais(mentorada.nome)}
-            </span>
-          )}
-        </div>
+        {/* O retrato dela, e a câmera para trocá-lo. Quem administra vê a
+            foto sem o botão: o nome e a foto são dela. */}
+        <FotoDaCliente
+          mentoradaId={mentorada.id}
+          nome={mentorada.nome}
+          foto={mentorada.foto}
+          editavel={!visitante.admin}
+        />
       </div>
 
 
@@ -86,8 +84,10 @@ export default async function AreaDaMentoradaPage({
       <div className="space-y-4">
         <div className={PRIMEIRA_FILEIRA}>
           <Saudacao
-            nome={mentorada.nome.split(' ')[0]}
+            mentoradaId={mentorada.id}
+            nome={mentorada.nome}
             contrato={{ inicio: mentorada.contratoInicio, fim: mentorada.contratoFim }}
+            editavel={!visitante.admin}
           />
           <Suspense fallback={<MedidoresCarregando />}>
             <SecaoMedidores mentorada={mentorada} />

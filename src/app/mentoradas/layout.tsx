@@ -101,9 +101,12 @@ export default async function MentoradasLayout({ children }: { children: React.R
     <div className="flex min-h-dvh">
       {/* A barra é de todo mundo; só o bloco das áreas é de quem administra. */}
       <BarraDeAreas
-        nome={visitante.nome}
+        nome={dela?.nome ?? visitante.nome}
         fotoId={sessao?.real.notion_tutora_page_id}
-        foto={sessao?.real.foto}
+        // A cliente nunca teve foto aqui: ela não tem página na base de
+        // tutoras, e ficava de iniciais na própria área. O retrato dela é o
+        // mesmo que o time vê na lista, e agora é ela quem o troca.
+        foto={dela?.foto ?? sessao?.real.foto}
         comAreas={visitante.admin}
         secoes={
           visitante.admin

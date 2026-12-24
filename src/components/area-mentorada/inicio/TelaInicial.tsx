@@ -4,6 +4,7 @@ import { Projetos, type ProjetoNaTela } from '@/components/area-mentorada/Projet
 import type { AreaDoNegocio } from '@/lib/notion/mapaDoNegocio';
 import { FotoDaTutora } from '@/components/area-mentorada/FotoDaTutora';
 import { Cartao, Convite, DiaDoMes, Medidor, Rotulo } from './Pecas';
+import { NomeDaCliente } from './MeusDados';
 
 /**
  * A tela inicial da mentorada, inteira.
@@ -14,7 +15,7 @@ import { Cartao, Convite, DiaDoMes, Medidor, Rotulo } from './Pecas';
  */
 export type DadosDaTelaInicial = {
   mentoradaId: string;
-  /** Só o primeiro nome: é a saudação, não o cadastro. */
+  /** O nome inteiro. A saudação mostra só o primeiro; o campo de editar, todo. */
   nome: string;
   /** O período da mentoria, quando a equipe preencheu. */
   contrato: { inicio: string | null; fim: string | null };
@@ -45,8 +46,14 @@ export function TelaInicial({
   tarefas,
   seletor,
   avaliacao,
+  editavel = false,
+  demonstracao = false,
 }: {
   dados: DadosDaTelaInicial;
+  /** O lápis ao lado do nome. */
+  editavel?: boolean;
+  /** Na prévia nada é gravado. */
+  demonstracao?: boolean;
   /**
    * O convite a avaliar a última sessão, quando há uma sem nota. Entra aqui,
    * entre os números e o resto: é a única coisa da tela que pede algo dela.
@@ -69,7 +76,13 @@ export function TelaInicial({
       {/* A frase à esquerda, fora de qualquer caixa, e o resumo à direita.
           O texto não precisa de moldura; os números precisam. */}
       <div className={PRIMEIRA_FILEIRA}>
-        <Saudacao nome={dados.nome} contrato={dados.contrato} />
+        <Saudacao
+          mentoradaId={dados.mentoradaId}
+          nome={dados.nome}
+          contrato={dados.contrato}
+          editavel={editavel}
+          demonstracao={demonstracao}
+        />
         <Medidores
           mentoradaId={dados.mentoradaId}
           tutorias={dados.tutorias}
@@ -314,17 +327,29 @@ export const PRIMEIRA_FILEIRA = 'grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minma
  * carrega, ela já aparece.
  */
 export function Saudacao({
+  mentoradaId,
   nome,
   contrato,
+  editavel = false,
+  demonstracao = false,
 }: {
+  mentoradaId: string;
+  /** O nome inteiro: a saudação mostra só o primeiro, o campo traz todo. */
   nome: string;
   contrato: DadosDaTelaInicial['contrato'];
+  /** O lápis ao lado do nome. */
+  editavel?: boolean;
+  /** Na prévia o campo abre e fecha, mas não grava. */
+  demonstracao?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col justify-center">
-      <h1 className="display text-2xl leading-snug sm:text-3xl">
-        Seja bem-vinda, <em className="italic">{nome}</em>
-      </h1>
+      <NomeDaCliente
+        mentoradaId={mentoradaId}
+        nome={nome}
+        editavel={editavel}
+        demonstracao={demonstracao}
+      />
       <p className="mt-3 border-l-2 border-destaque pl-3 text-sm text-texto-suave">
         Aqui, dinheiro, negócio e líder caminham juntos.
       </p>
