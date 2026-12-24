@@ -19,6 +19,33 @@ import {
 
 const inicial: EstadoAcesso = {};
 
+/**
+ * O que impede (ou não) abrir a área de uma cliente.
+ *
+ * - `pronta`: está no modelo novo, a área existe.
+ * - `area-antiga`: a página está no Notion, mas ainda no modelo velho. A área
+ *   nova dela não foi montada, e o endereço responde 404.
+ * - `sem-pagina`: o acesso ficou aqui e a página saiu do Notion.
+ * - `desconhecido`: o controle não respondeu. Na dúvida não se oferece o
+ *   botão: oferecer e cair num 404 é pior do que não oferecer.
+ */
+export type EstadoDaArea = 'pronta' | 'area-antiga' | 'sem-pagina' | 'desconhecido';
+
+const PORQUE_NAO: Record<Exclude<EstadoDaArea, 'pronta'>, { texto: string; dica: string }> = {
+  'area-antiga': {
+    texto: 'ainda na área antiga',
+    dica: 'A página dela está no controle, mas no modelo velho. A área nova só abre depois que ela for migrada.',
+  },
+  'sem-pagina': {
+    texto: 'sem página no Notion',
+    dica: 'A página dela saiu do Notion ou foi para a lixeira.',
+  },
+  desconhecido: {
+    texto: 'não deu para conferir',
+    dica: 'O controle não respondeu agora. Recarregue a página em instantes.',
+  },
+};
+
 export type Pessoa = {
   id: string;
   nome: string;
@@ -32,8 +59,8 @@ export type Pessoa = {
   foto?: string | null;
   /** Clientes: a página dela no Notion, para abrir a área como ela vê. */
   mentoradaId?: string;
-  /** A página dela não está mais no Notion: não há área para abrir. */
-  semPagina?: boolean;
+  /** Em que pé está a área dela, e por isso se dá para abri-la. */
+  area?: EstadoDaArea;
   euMesma?: boolean;
 };
 
@@ -199,13 +226,13 @@ export function ListaDeAcessos({
 
           {tabela === 'tutoras' ? <TipoDeAcesso pessoa={p} /> : null}
 
-          {tabela === 'mentoradas_acesso' && p.semPagina ? (
-            <span className="shrink-0 text-[12px] text-texto-suave italic" title="A página dela saiu do Notion ou foi para a lixeira.">
-              sem página no Notion
+          {tabela === 'mentoradas_acesso' && p.area && p.area !== 'pronta' ? (
+            <span className="shrink-0 text-[12px] text-texto-suave italic" title={PORQUE_NAO[p.area].dica}>
+              {PORQUE_NAO[p.area].texto}
             </span>
           ) : null}
 
-          {tabela === 'mentoradas_acesso' && p.mentoradaId && !p.semPagina ? (
+          {tabela === 'mentoradas_acesso' && p.mentoradaId && p.area === 'pronta' ? (
             <form action={verComoMentorada}>
               <input type="hidden" name="mentoradaId" value={p.mentoradaId} />
               <button

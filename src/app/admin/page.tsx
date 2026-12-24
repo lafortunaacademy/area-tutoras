@@ -5,8 +5,8 @@ import { Cabecalho } from '@/components/Cabecalho';
 import { tutorasDoHub } from '@/lib/notion/hub';
 import { mentoradasDoModeloNovo } from '@/lib/notion/modelo';
 import { respostasSoltas } from '@/lib/notion/mapas';
-import { normalizarId } from '@/lib/notion/carteira';
-import { ListaDeAcessos, NovoAcesso, type Pessoa } from './Acessos';
+import { carteiraDaTutora, normalizarId } from '@/lib/notion/carteira';
+import { ListaDeAcessos, NovoAcesso, type EstadoDaArea, type Pessoa } from './Acessos';
 import { RespostasDoMapa } from './RespostasDoMapa';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminPage() {
   const sessao = await exigirAdmin();
 
-  const [{ data: tutoras }, { data: clientes }, doHub, mentoradas, semDono] = await Promise.all([
+  const [{ data: tutoras }, { data: clientes }, doHub, mentoradas, carteira, semDono] = await Promise.all([
     supabaseAdmin().from('tutoras').select('*').order('nome').returns<Tutora[]>(),
     supabaseAdmin()
       .from('mentoradas_acesso')
@@ -29,7 +29,17 @@ export default async function AdminPage() {
       .order('nome')
       .returns<{ id: string; nome: string; email: string; ativa: boolean; notion_page_id: string }[]>(),
     tutorasDoHub().catch(() => []),
-    mentoradasDoModeloNovo().catch(() => []),
+    // `null` quer dizer "não deu para conferir agora", que é diferente de
+    // "nenhuma". A diferença é o que decide se o botão de ver como ela vê
+    // aparece: oferecido quando não dá para saber, ele leva a um 404.
+    mentoradasDoModeloNovo().then(
+      (l) => l,
+      () => null,
+    ),
+    carteiraDaTutora().then(
+      (l) => l,
+      () => null,
+    ),
     respostasSoltas().catch(() => []),
   ]);
 
@@ -43,13 +53,30 @@ export default async function AdminPage() {
     foto: t.foto,
     euMesma: t.id === sessao.real.id,
   }));
-  // Quem foi apagada do Notion continua no cadastro daqui: a página some, o
-  // acesso fica. Marcar isso é o que evita mandar o "ver como" para um 404.
-  const noNotion = new Set(mentoradas.map((m) => normalizarId(m.id)));
+  // Três coisas diferentes impedem o "ver como ela vê", e cada uma pede uma
+  // frase: a página saiu do Notion, a página existe mas ainda está no modelo
+  // antigo (a área nova dela não foi montada), ou o controle não respondeu e
+  // não dá para saber. Antes todas viravam "sem página no Notion", e a
+  // terceira nem isso: o botão aparecia e o clique caía num 404.
+  const novas = mentoradas ? new Set(mentoradas.map((m) => normalizarId(m.id))) : null;
+  const noNotion = carteira ? new Set(carteira.map((m) => normalizarId(m.id))) : null;
+
+  const estadoDaArea = (pageId: string): EstadoDaArea => {
+    const id = normalizarId(pageId);
+    if (!novas) return 'desconhecido';
+    if (novas.has(id)) return 'pronta';
+    if (noNotion && !noNotion.has(id)) return 'sem-pagina';
+    return 'area-antiga';
+  };
+
+  // Para as listas de escolher ("liberar acesso", "mapa sem dona") a leitura
+  // que falhou é uma lista vazia mesmo: lá não há 404 a evitar.
+  const paraEscolher = (mentoradas ?? []).map((m) => ({ id: m.id, nome: m.nome }));
+
   const daCasa: Pessoa[] = (clientes ?? []).map((c) => ({
     ...c,
     mentoradaId: c.notion_page_id,
-    semPagina: mentoradas.length > 0 && !noNotion.has(normalizarId(c.notion_page_id)),
+    area: estadoDaArea(c.notion_page_id),
   }));
 
   return (
@@ -87,7 +114,7 @@ export default async function AdminPage() {
                 </p>
               </div>
               <ListaDeAcessos tabela="mentoradas_acesso" pessoas={daCasa} removivel />
-              <NovoAcesso tipo="cliente" pessoas={mentoradas.map((m) => ({ id: m.id, nome: m.nome }))} />
+              <NovoAcesso tipo="cliente" pessoas={paraEscolher} />
             </div>
           </div>
         </section>
@@ -102,7 +129,7 @@ export default async function AdminPage() {
             e-mail não está no cadastro e o nome não bateu. Escolha a mentorada e a resposta vai para a área dela.
           </p>
 
-          <RespostasDoMapa pendentes={semDono} mentoradas={mentoradas.map((m) => ({ id: m.id, nome: m.nome }))} />
+          <RespostasDoMapa pendentes={semDono} mentoradas={paraEscolher} />
         </section>
 
       </div>

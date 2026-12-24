@@ -43,10 +43,29 @@ export const mentoradasDoModeloNovo = cache(
   );
 
   const agora = Date.now();
-  const pendentes = todas.filter((m) => {
-    const k = conhecidas.get(m.id);
-    return !k || (!k.novo && agora - k.em > RECONFERIR_ANTIGO_MS);
-  });
+  // Quem nunca foi conferida entra inteira: é cliente nova, e esperar a
+  // próxima rodada seria deixá-la fora da área sem motivo.
+  const nunca = todas.filter((m) => !conhecidas.get(m.id));
+
+  // As marcadas como "antigo" são outra conversa. Elas voltam para a fila a
+  // cada seis horas, e hoje são dezenas: conferir todas de uma vez custava
+  // mais de doze segundos de Notion dentro da requisição de quem está
+  // esperando a tela — tempo suficiente para a função estourar e a lista
+  // voltar vazia. Vazia, a tela de Acessos oferecia o "ver como ela vê" de
+  // quem não tem área nova, e o clique caía num 404.
+  //
+  // Agora só as mais antigas da fila entram por rodada. Quem migrar aparece
+  // em algumas rodadas em vez de na primeira, e nenhuma tela trava por isso.
+  const RECONFERIR_POR_RODADA = 3;
+  const reconferir = todas
+    .filter((m) => {
+      const k = conhecidas.get(m.id);
+      return k && !k.novo && agora - k.em > RECONFERIR_ANTIGO_MS;
+    })
+    .sort((a, b) => (conhecidas.get(a.id)?.em ?? 0) - (conhecidas.get(b.id)?.em ?? 0))
+    .slice(0, RECONFERIR_POR_RODADA);
+
+  const pendentes = [...nunca, ...reconferir];
 
   await emLotes(pendentes, EM_PARALELO, async (m) => {
     // Se o Notion falhar, a mentorada fica de fora só desta vez — sem anotar
