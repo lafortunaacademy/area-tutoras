@@ -60,16 +60,19 @@ export default async function ProcessoPage({
         </div>
 
         {/* Logo depois da lista: ela acabou de ver o que aconteceu, e é aí
-            que lembra como foi. */}
-        <div id="avaliacoes" className="scroll-mt-6">
-          <Suspense fallback={<Carregando icone={Star} titulo="Avaliações" altura="h-40" />}>
-            <SecaoAvaliacoes
-              mentorada={mentorada}
-              anoPedido={anoPedido}
-              somenteLeitura={visitante.admin}
-            />
-          </Suspense>
-        </div>
+            que lembra como foi.
+
+            Só para ela. O que as clientes escrevem é assunto do time, não parte
+            da área de cada uma: quem administra lê tudo junto em
+            /mentoradas/avaliacoes, e aqui dentro nem vê o quadro. Assim ninguém
+            esbarra na opinião de uma cliente com a tela dela aberta ao lado. */}
+        {visitante.admin ? null : (
+          <div id="avaliacoes" className="scroll-mt-6">
+            <Suspense fallback={<Carregando icone={Star} titulo="Avaliações" altura="h-40" />}>
+              <SecaoAvaliacoes mentorada={mentorada} anoPedido={anoPedido} />
+            </Suspense>
+          </div>
+        )}
 
         <div id="progresso" className="scroll-mt-6">
           <Suspense fallback={<Carregando icone={CircleDot} titulo={`Progresso da ${palavra}`} altura="h-56" />}>

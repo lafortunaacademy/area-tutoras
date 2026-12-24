@@ -110,12 +110,18 @@ export default async function MapaPage({
 
       {/* Depois do retrato de hoje, o que ela quer construir, o que já
           conquistou e os números do negócio. Tudo olhando para o negócio, que
-          é do que esta página trata. */}
-      <div id="planejamento" className="scroll-mt-6">
-        <Suspense fallback={<Carregando icone={Target} titulo="Planejamento estratégico" altura="h-48" />}>
-          <SecaoPlanejamento mentorada={mentorada} detalhar={visitante.admin} ano={ano} />
-        </Suspense>
-      </div>
+          é do que esta página trata.
+
+          Na consultoria, não: ali o combinado é o dinheiro, e o planejamento
+          estratégico do negócio não faz parte do que foi contratado. O quadro
+          vinha vazio em todas elas, porque ninguém preenche o que não combinou. */}
+      {soDinheiro ? null : (
+        <div id="planejamento" className="scroll-mt-6">
+          <Suspense fallback={<Carregando icone={Target} titulo="Planejamento estratégico" altura="h-48" />}>
+            <SecaoPlanejamento mentorada={mentorada} detalhar={visitante.admin} ano={ano} />
+          </Suspense>
+        </div>
+      )}
 
       {/* A base inteira das tarefas mora aqui; na tela inicial fica só o que
           falta fazer. */}
@@ -126,7 +132,11 @@ export default async function MapaPage({
       </div>
 
       <Suspense fallback={<Carregando icone={Flag} titulo="Marcos & Conquistas" altura="h-48" />}>
-        <SecaoDashboard mentoradaId={mentorada.id} anoPedido={anoPedido ?? (ano ? String(ano) : undefined)} />
+        <SecaoDashboard
+          mentoradaId={mentorada.id}
+          anoPedido={anoPedido ?? (ano ? String(ano) : undefined)}
+          comResultados={!soDinheiro}
+        />
       </Suspense>
     </div>
   );

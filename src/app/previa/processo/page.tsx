@@ -71,27 +71,35 @@ export default function PreviaDoProcesso() {
           descricao="Conte como foi cada sessão. Só a Fernanda lê, e é assim que o time melhora."
           acao={<span className="text-xs whitespace-nowrap text-texto-suave">2026</span>}
         >
-          <div className="divide-y divide-borda">
-            <div className="py-4 first:pt-0">
-              <p className="text-sm">Tutoria 8 | Processos</p>
-              <p className="mt-0.5 text-xs text-texto-suave">6 de novembro · Carolina Silva</p>
-              <div className="mt-2">
-                <AvaliarSessao mentoradaId="exemplo" sessaoId="exemplo" nota={0} comentario="" demonstracao />
-              </div>
-            </div>
-            <div className="py-4 last:pb-0">
-              <p className="text-sm">Tutoria 7 | Conteúdo</p>
-              <p className="mt-0.5 text-xs text-texto-suave">29 de outubro · Thana</p>
-              <div className="mt-2">
-                <AvaliarSessao
-                  mentoradaId="exemplo"
-                  sessaoId="exemplo-2"
-                  nota={5}
-                  comentario="Saí com o próximo passo escrito, que é o que eu mais precisava."
-                  demonstracao
-                />
-              </div>
-            </div>
+          <div className="space-y-2">
+            <AvaliarSessao
+              mentoradaId="exemplo"
+              sessaoId="exemplo"
+              nota={0}
+              comentario=""
+              realce
+              demonstracao
+              cabecalho={
+                <>
+                  <p className="text-sm">Tutoria 8 | Processos</p>
+                  <p className="text-xs text-texto-suave">6 de novembro · Carolina Silva</p>
+                </>
+              }
+            />
+            <AvaliarSessao
+              mentoradaId="exemplo"
+              sessaoId="exemplo-2"
+              nota={5}
+              comentario="Saí com o próximo passo escrito, que é o que eu mais precisava."
+              realce
+              demonstracao
+              cabecalho={
+                <>
+                  <p className="text-sm">Tutoria 7 | Conteúdo</p>
+                  <p className="text-xs text-texto-suave">29 de outubro · Thana</p>
+                </>
+              }
+            />
           </div>
         </Bloco>
 

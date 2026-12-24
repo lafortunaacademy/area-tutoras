@@ -8,7 +8,7 @@ import { BarraVerComo } from '@/components/BarraVerComo';
 import { Cabecalho } from '@/components/Cabecalho';
 import { SECOES_DA_MENTORADA } from '@/lib/secoesDaArea';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
-import { comoSeChama, nomeDoMapa, temHub, type Produto } from '@/lib/produto';
+import { comoSeChama, nomeDoMapa, soODinheiro, temHub, type Produto } from '@/lib/produto';
 import { RolarParaAncora } from '@/components/area-mentorada/RolarParaAncora';
 import { AtalhosNoCelular } from '@/components/area-mentorada/AtalhosNoCelular';
 
@@ -56,8 +56,17 @@ export default async function MentoradasLayout({ children }: { children: React.R
     return SECOES_DA_MENTORADA.map((sec) => {
       if (sec.rota === 'tutorias') return { ...sec, filhos: doHub };
       // Na consultoria o mapa é do dinheiro, que é a única área dele que a
-      // Fernanda preenche.
-      if (sec.rota === 'mapa') return { ...sec, rotulo: nomeDoMapa(produto) };
+      // Fernanda preenche. E o menu não leva a blocos que a página dela não
+      // tem: o planejamento estratégico e os números do negócio saíram de lá.
+      if (sec.rota === 'mapa') {
+        return {
+          ...sec,
+          rotulo: nomeDoMapa(produto),
+          filhos: soODinheiro(produto)
+            ? sec.filhos?.filter((f) => f.ancora !== 'planejamento' && f.ancora !== 'faturamento')
+            : sec.filhos,
+        };
+      }
       if (sec.rota !== 'processo') return sec;
       return {
         ...sec,
@@ -77,13 +86,23 @@ export default async function MentoradasLayout({ children }: { children: React.R
   const dela = visitante.admin ? null : mentoradas[0];
   const secoes = montarSecoes(dela ? await produtoDe(dela) : 'outro');
 
+  // No menu de quem administra o atalho "Avaliações" sai: dentro da área da
+  // cliente o quadro não existe mais, e um atalho para um bloco que não está
+  // na página leva a lugar nenhum. A lista inteira mora em /mentoradas/avaliacoes.
+  const semAvaliacoes = (secs: SecaoMenu[]): SecaoMenu[] =>
+    secs.map((sec) =>
+      sec.rota === 'processo'
+        ? { ...sec, filhos: sec.filhos?.filter((f) => f.ancora !== 'avaliacoes') }
+        : sec,
+    );
+
   const naLista = visitante.admin
     ? await Promise.all(
         mentoradas.map(async (m) => ({
           id: m.id,
           nome: m.nome,
           foto: m.foto,
-          secoes: montarSecoes(await produtoDe(m)),
+          secoes: semAvaliacoes(montarSecoes(await produtoDe(m))),
         })),
       )
     : [];
@@ -109,6 +128,15 @@ export default async function MentoradasLayout({ children }: { children: React.R
                   icone: 'mentoradas',
                   comLista: true,
                   semRotulo: true,
+                },
+                // O que as clientes acharam das sessões fica fora da área de
+                // cada uma: é leitura do time, e é lendo tudo junto que ela
+                // serve para alguma coisa.
+                {
+                  href: '/mentoradas/avaliacoes',
+                  base: '/mentoradas/avaliacoes',
+                  rotulo: 'Avaliações',
+                  icone: 'avaliacoes',
                 },
               ] as ItemDaBarra[])
             : // A mentorada tem uma área só: um item "Minha área" por cima das

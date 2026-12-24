@@ -1,5 +1,4 @@
 import { TelaInicial } from '@/components/area-mentorada/inicio/TelaInicial';
-import { Cartao } from '@/components/area-mentorada/inicio/Pecas';
 import { AvaliarSessao } from '@/components/area-mentorada/AvaliarSessao';
 import { Tarefas } from '@/components/area-mentorada/Tarefas';
 import { EXEMPLO } from './exemplo';
@@ -28,13 +27,20 @@ export default function PreviaPage() {
         dados={EXEMPLO}
         // Na prévia as estrelas acendem e não gravam: não há sessão por trás.
         avaliacao={
-          <Cartao>
-            <p className="display text-xl text-marca">Como foi a sua tutoria com Carolina Silva?</p>
-            <p className="mt-1 text-sm text-texto-suave">Tutoria 8 | Processos · 6 de novembro</p>
-            <div className="mt-3">
-              <AvaliarSessao mentoradaId="exemplo" sessaoId="exemplo" nota={0} comentario="" demonstracao />
-            </div>
-          </Cartao>
+          <AvaliarSessao
+            mentoradaId="exemplo"
+            sessaoId="exemplo"
+            nota={0}
+            comentario=""
+            realce
+            demonstracao
+            cabecalho={
+              <>
+                <p className="text-[15px]">Como foi a sua tutoria com Carolina Silva?</p>
+                <p className="text-xs text-texto-suave">Tutoria 8 | Processos · 6 de novembro</p>
+              </>
+            }
+          />
         }
         // A mesma tabela da área de verdade, só que sem gravar nada.
         tarefas={

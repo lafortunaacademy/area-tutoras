@@ -22,6 +22,8 @@ export function AvaliarSessao({
   nota,
   comentario,
   pergunta,
+  cabecalho,
+  realce = false,
   demonstracao = false,
 }: {
   mentoradaId: string;
@@ -31,6 +33,21 @@ export function AvaliarSessao({
   comentario: string;
   /** O convite escrito acima das estrelas, quando houver. */
   pergunta?: string;
+  /**
+   * O nome da sessão e a data, na mesma linha das estrelas em vez de acima
+   * delas. Uma linha só em vez de três, que é o que a avaliação merece de
+   * altura: ela é uma pergunta curta.
+   */
+  cabecalho?: React.ReactNode;
+  /**
+   * Pinta de amarelo enquanto não houver nota.
+   *
+   * É o amarelo do "Agendar" das sessões, e quer dizer a mesma coisa em toda
+   * a área: falta você fazer. Assim que a estrela acende, o fundo sai e a
+   * linha vira registro — sem esperar o servidor, porque quem clicou já sabe
+   * o que fez.
+   */
+  realce?: boolean;
   /**
    * Na prévia as estrelas acendem e nada é gravado: ali não existe cliente
    * nem sessão. Mostrar o desenho parado venderia menos do que a peça é.
@@ -81,11 +98,24 @@ export function AvaliarSessao({
 
   const acesa = (estrela: number) => estrela <= (sobrevoada || mostrada);
 
+  // A moldura some com a nota, não com a resposta do servidor: `mostrada` já
+  // carrega o clique otimista.
+  const moldura = realce
+    ? `rounded-xl px-4 py-3 transition-colors ${
+        mostrada === 0 ? 'border border-andamento/30 bg-andamento-suave' : 'border border-borda'
+      }`
+    : '';
+
   return (
-    <div>
+    <div className={moldura}>
       {pergunta ? <p className="mb-2 text-sm text-texto-suave">{pergunta}</p> : null}
 
-      <div className="flex flex-wrap items-center gap-3">
+      {/* No celular o nome da sessão ocupa a linha e as estrelas vêm embaixo:
+          lado a lado numa tela estreita, o título quebrava em três linhas e a
+          linha ficava mais alta do que era antes de encolher. */}
+      <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
+        {cabecalho ? <div className="min-w-0 leading-snug sm:flex-1">{cabecalho}</div> : null}
+
         <div className="flex items-center gap-1" onMouseLeave={() => setSobrevoada(0)}>
           {[1, 2, 3, 4, 5].map((estrela) => (
             <button
@@ -113,7 +143,7 @@ export function AvaliarSessao({
           <button
             type="button"
             onClick={() => setAberto(true)}
-            className="text-sm text-texto-suave underline underline-offset-2"
+            className="self-start text-sm text-texto-suave underline underline-offset-2"
           >
             {texto ? 'Mudar o comentário' : 'Escrever um comentário'}
           </button>

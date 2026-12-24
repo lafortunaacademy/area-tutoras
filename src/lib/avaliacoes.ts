@@ -42,6 +42,28 @@ export async function avaliacoesDaMentorada(mentoradaId: string): Promise<Map<st
   return new Map((data ?? []).map((l) => [normalizarId(l.sessao_id), paraAvaliacao(l as Linha)]));
 }
 
+/** Uma avaliação com a mentorada junto: para a lista de quem administra. */
+export type AvaliacaoDeAlguem = Avaliacao & { mentoradaId: string };
+
+/**
+ * Todas as avaliações, de todas as mentoradas, da mais nova para a mais
+ * velha.
+ *
+ * Quem chama confere que a visitante administra: esta lista atravessa as
+ * clientes, e nenhuma delas pode ver a opinião da outra.
+ */
+export async function todasAsAvaliacoes(): Promise<AvaliacaoDeAlguem[]> {
+  const { data, error } = await supabaseAdmin()
+    .from('tutoria_avaliacoes')
+    .select('mentorada_id, sessao_id, nota, comentario, atualizada_em')
+    .order('atualizada_em', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((l) => ({
+    ...paraAvaliacao(l as Linha),
+    mentoradaId: normalizarId((l as { mentorada_id: string }).mentorada_id),
+  }));
+}
+
 /**
  * Grava a nota. Devolve false se a nota não for de uma a cinco — a tela já
  * impede, mas a ação de servidor é a porta de verdade.

@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { rolarAte } from '@/lib/ancora';
 import type { NomeDeIcone, SecaoMenu } from '@/lib/secoesDaArea';
-import { GraduationCap, Home, Map, Route, Search, Settings, Sparkles, Users } from 'lucide-react';
+import { GraduationCap, Home, Map, Route, Search, Settings, Sparkles, Star, Users } from 'lucide-react';
 import { BotaoTema } from '@/components/BotaoTema';
 import { FotoDaTutora } from '@/components/area-mentorada/FotoDaTutora';
 import { iniciais } from '@/lib/iniciais';
@@ -40,6 +40,7 @@ const ICONES: Record<NomeDeIcone, typeof Home> = {
   mapa: Map,
   processo: Route,
   hub: GraduationCap,
+  avaliacoes: Star,
 };
 
 export type ItemDaBarra = {

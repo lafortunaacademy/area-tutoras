@@ -17,7 +17,8 @@ export type NomeDeIcone =
   | 'mentoradas'
   | 'mapa'
   | 'processo'
-  | 'hub';
+  | 'hub'
+  | 'avaliacoes';
 
 /**
  * Atalho para uma parte da página da mentorada. `ancora` é o id da seção na

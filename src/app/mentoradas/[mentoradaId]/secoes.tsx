@@ -29,7 +29,6 @@ import { SeletorDeAno } from '@/components/area-mentorada/SeletorDeAno';
 import { anosDosCiclos, sessoesPorCiclo } from '@/lib/notion/sessoesDaMentorada';
 import { avaliacoesDaMentorada, type Avaliacao } from '@/lib/avaliacoes';
 import { AvaliarSessao } from '@/components/area-mentorada/AvaliarSessao';
-import { Cartao } from '@/components/area-mentorada/inicio/Pecas';
 import { noAno } from '@/lib/ano';
 import { ADVISOR, ordenarCiclos, SEM_TUTORA, TUTORIA_REALIZADA } from '@/lib/notion/config';
 import { advisorDoHub } from '@/lib/notion/hub';
@@ -342,11 +341,9 @@ function diaEMes(iso: string | null): string {
 export async function SecaoAvaliacoes({
   mentorada,
   anoPedido,
-  somenteLeitura,
 }: {
   mentorada: Mentorada;
   anoPedido?: string;
-  somenteLeitura: boolean;
 }) {
   const [dados, avaliacoes] = await Promise.all([
     sessoesPorCiclo(mentorada).catch(() => null),
@@ -368,11 +365,7 @@ export async function SecaoAvaliacoes({
     <Bloco
       icone={Star}
       titulo="Avaliações"
-      descricao={
-        somenteLeitura
-          ? 'O que ela achou de cada sessão. Só você e a Fernanda veem isto.'
-          : 'Conte como foi cada sessão. Só a Fernanda lê, e é assim que o time melhora.'
-      }
+      descricao="Conte como foi cada sessão. Só a Fernanda lê, e é assim que o time melhora."
       acao={<span className="text-xs whitespace-nowrap text-texto-suave">{ano}</span>}
     >
       {doAno.length === 0 ? (
@@ -380,41 +373,27 @@ export async function SecaoAvaliacoes({
           Quando uma sessão for marcada como realizada, ela aparece aqui para ser avaliada.
         </p>
       ) : (
-        <div className="divide-y divide-borda">
+        <div className="space-y-2">
           {[...faltam, ...feitas].map((s) => {
             const nota = com(s);
             const quem = s.tutoras.length ? s.tutoras.join(', ') : 'Fernanda';
             return (
-              <div key={s.id} className="py-4 first:pt-0 last:pb-0">
-                <p className="text-sm">{s.sessao || s.tipo}</p>
-                <p className="mt-0.5 text-xs text-texto-suave">
-                  {[diaEMes(s.data), quem].filter(Boolean).join(' · ')}
-                </p>
-                <div className="mt-2">
-                  {somenteLeitura ? (
-                    nota ? (
-                      <>
-                        <p className="text-sm">
-                          {'★'.repeat(nota.nota)}
-                          <span className="text-texto-suave">{'★'.repeat(5 - nota.nota)}</span>
-                        </p>
-                        {nota.comentario ? (
-                          <p className="mt-1 text-sm text-texto-suave">{nota.comentario}</p>
-                        ) : null}
-                      </>
-                    ) : (
-                      <p className="text-sm text-texto-suave">Ainda não avaliada.</p>
-                    )
-                  ) : (
-                    <AvaliarSessao
-                      mentoradaId={mentorada.id}
-                      sessaoId={s.id}
-                      nota={nota?.nota ?? 0}
-                      comentario={nota?.comentario ?? ''}
-                    />
-                  )}
-                </div>
-              </div>
+              <AvaliarSessao
+                key={s.id}
+                mentoradaId={mentorada.id}
+                sessaoId={s.id}
+                nota={nota?.nota ?? 0}
+                comentario={nota?.comentario ?? ''}
+                realce
+                cabecalho={
+                  <>
+                    <p className="text-sm">{s.sessao || s.tipo}</p>
+                    <p className="text-xs text-texto-suave">
+                      {[diaEMes(s.data), quem].filter(Boolean).join(' · ')}
+                    </p>
+                  </>
+                }
+              />
             );
           })}
         </div>
@@ -447,23 +426,26 @@ export async function SecaoAvaliacaoPendente({ mentorada }: { mentorada: Mentora
   const quem = pendente.tutoras.length ? pendente.tutoras.join(' e ') : 'a Fernanda';
   const oQue = pendente.tipo?.toLowerCase().includes('tutoria') ? 'tutoria' : 'sessão';
 
+  // Uma faixa, não um cartão: é uma pergunta de uma linha, e com a altura de
+  // um quadro ela empurrava para baixo tudo o que ela veio ver.
   return (
-    <Cartao>
-      <p className="display text-xl text-marca">
-        Como foi a sua {oQue} com {quem}?
-      </p>
-      <p className="mt-1 text-sm text-texto-suave">
-        {[pendente.sessao || pendente.tipo, diaEMes(pendente.data)].filter(Boolean).join(' · ')}
-      </p>
-      <div className="mt-3">
-        <AvaliarSessao
-          mentoradaId={mentorada.id}
-          sessaoId={pendente.id}
-          nota={0}
-          comentario=""
-        />
-      </div>
-    </Cartao>
+    <AvaliarSessao
+      mentoradaId={mentorada.id}
+      sessaoId={pendente.id}
+      nota={0}
+      comentario=""
+      realce
+      cabecalho={
+        <>
+          <p className="text-[15px]">
+            Como foi a sua {oQue} com {quem}?
+          </p>
+          <p className="text-xs text-texto-suave">
+            {[pendente.sessao || pendente.tipo, diaEMes(pendente.data)].filter(Boolean).join(' · ')}
+          </p>
+        </>
+      }
+    />
   );
 }
 
@@ -764,7 +746,22 @@ export function periodo(inicio: string, fim: string | null, comAno = false): str
   return fim ? `${curto(inicio)} a ${curto(fim)}` : `a partir de ${curto(inicio)}`;
 }
 
-export async function SecaoDashboard({ mentoradaId, anoPedido }: { mentoradaId: string; anoPedido?: string }) {
+export async function SecaoDashboard({
+  mentoradaId,
+  anoPedido,
+  comResultados = true,
+}: {
+  mentoradaId: string;
+  anoPedido?: string;
+  /**
+   * Os números do negócio entram?
+   *
+   * Na consultoria não: faturamento e lucro do negócio inteiro não são o que
+   * ela contratou, e o quadro vinha vazio. Os marcos ficam, que esses existem
+   * em qualquer combinado.
+   */
+  comResultados?: boolean;
+}) {
   // Falhar aqui só apaga os gráficos; o resto da página continua de pé.
   const [gestao, daBaseUnica] = await Promise.all([
     gestaoDeResultados(mentoradaId).catch(() => null),
@@ -785,7 +782,7 @@ export async function SecaoDashboard({ mentoradaId, anoPedido }: { mentoradaId: 
         </Bloco>
       </div>
 
-      {gestao ? (
+      {!comResultados ? null : gestao ? (
         <DashboardFinanceiro gestao={gestao} mentoradaId={mentoradaId} anoPedido={anoPedido} />
       ) : (
         <DashboardVazio ano={String(new Date().getFullYear())} />
