@@ -171,10 +171,26 @@ export function ListaDeSessoes({
             <tr className="border-b border-borda text-left">
               {/* Tipo e título em colunas próprias: na mesma célula, as
                   etiquetas empurravam o título para longe e cada linha
-                  começava o nome num lugar diferente. */}
-              {['Status', 'Tipo', 'Sessão', 'Data', 'Tutora', ...(avaliacoes ? ['Como foi'] : []), ''].map((c, i) => (
-                <th key={i} className="px-4 py-1 text-[12px] font-medium whitespace-nowrap text-texto-suave">
-                  {c}
+                  começava o nome num lugar diferente.
+
+                  Status e Tipo ficam na largura do que carregam (`w-px` com
+                  `nowrap`), e quem estica é o título: sem isso a tabela
+                  repartia a sobra entre todas e abria um vão entre a etiqueta
+                  e o nome que ela nomeia. */}
+              {[
+                { rotulo: 'Status', classe: 'w-px px-4' },
+                { rotulo: 'Tipo', classe: 'w-px pr-2 pl-4' },
+                { rotulo: 'Sessão', classe: 'px-2' },
+                { rotulo: 'Data', classe: 'px-4' },
+                { rotulo: 'Tutora', classe: 'px-4' },
+                ...(avaliacoes ? [{ rotulo: 'Como foi', classe: 'px-4' }] : []),
+                { rotulo: '', classe: 'px-2' },
+              ].map((c, i) => (
+                <th
+                  key={i}
+                  className={`py-1 text-[12px] font-medium whitespace-nowrap text-texto-suave ${c.classe}`}
+                >
+                  {c.rotulo}
                 </th>
               ))}
             </tr>
@@ -195,11 +211,11 @@ export function ListaDeSessoes({
                   // Altura fixa: linha com etiqueta, foto ou "—" fica do mesmo tamanho.
                   className="h-8 cursor-pointer border-b border-borda/60 transition last:border-0 hover:bg-fundo"
                 >
-                  <td className="px-4 py-0.5 whitespace-nowrap">{s.status ? <EtiquetaNotion texto={s.status} cor={s.corStatus} /> : null}</td>
-                  <td className="px-4 py-0.5 whitespace-nowrap">
+                  <td className="w-px px-4 py-0.5 whitespace-nowrap">{s.status ? <EtiquetaNotion texto={s.status} cor={s.corStatus} /> : null}</td>
+                  <td className="w-px py-0.5 pr-2 pl-4 whitespace-nowrap">
                     {s.tipo ? <EtiquetaSessao tipo={s.tipo} cor={s.corTipo} /> : null}
                   </td>
-                  <td className="px-4 py-0.5 font-medium">
+                  <td className="px-2 py-0.5 font-medium">
                     <button type="button" onClick={() => setAberta(s)} className="text-left hover:text-marca">
                       {/* Sem título na página, o nome é o próprio tipo: melhor
                           repetir a palavra do que deixar a linha anônima. */}

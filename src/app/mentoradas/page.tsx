@@ -162,7 +162,14 @@ async function Conteudo({ detalharErro }: { detalharErro: boolean }) {
                       />
                     </td>
                     <td className="px-4 py-2.5">
-                      <Link href={`/mentoradas/${m.mentorada.id}/sessoes`} className="flex items-center gap-2.5 hover:text-marca">
+                      {/* O nome leva à área dela, a mesma porta de sempre.
+                          Antes apontava para /sessoes, que deixou de existir
+                          quando a parte virou /processo: dava 404 em toda
+                          cliente da lista. */}
+                      <Link
+                        href={`/mentoradas/${m.mentorada.id}`}
+                        className="flex items-center gap-2.5 hover:text-marca"
+                      >
                         <Retrato nome={m.mentorada.nome} foto={m.mentorada.foto} />
                         <span className="min-w-0">
                           <span className="block font-medium">{m.mentorada.nome}</span>

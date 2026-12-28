@@ -76,12 +76,25 @@ export async function visaoGeral(): Promise<VisaoGeral> {
   // inteira: perguntar sessão, tarefa, briefing e hands-off de uma em uma eram
   // dezenas de idas ao controle, que atende umas três por segundo, e era por
   // isso que ela demorava tanto a aparecer.
+  // Leitura que falhou é diferente de cliente sem nada lançado, e só a
+  // primeira é motivo de avisar. Sem esta distinção, quem não tinha sessão
+  // nenhuma no controle — hoje a maioria — aparecia com "parte dos dados não
+  // carregou", que é um defeito inventado em cima de um cadastro vazio.
+  let leuSessoes = true;
+  let leuTarefas = true;
   const [briefings, handsOff, sessoesDelas, tarefasCentrais] = await Promise.all([
     paresComBriefing().catch(() => new Set<string>()),
     handsOffPorMentorada().catch(() => new Map<string, number>()),
-    sessoesDeTodas(mentoradas).catch(() => new Map<string, SessoesDaMentorada>()),
-    tarefasPorCliente().catch(() => new Map<string, TarefaDaMentoria[]>()),
+    sessoesDeTodas(mentoradas).catch(() => {
+      leuSessoes = false;
+      return new Map<string, SessoesDaMentorada>();
+    }),
+    tarefasPorCliente().catch(() => {
+      leuTarefas = false;
+      return new Map<string, TarefaDaMentoria[]>();
+    }),
   ]);
+  const semSessao: SessoesDaMentorada = { ciclos: [], sessoes: [] };
 
   const resumos: ResumoDaMentorada[] = [];
   for (let i = 0; i < mentoradas.length; i += EM_PARALELO) {
@@ -90,7 +103,16 @@ export async function visaoGeral(): Promise<VisaoGeral> {
         mentoradas
           .slice(i, i + EM_PARALELO)
           .map((m) =>
-            resumir(m, hoje, ciclo, briefings, handsOff, sessoesDelas.get(m.id) ?? null, tarefasCentrais),
+            resumir(
+              m,
+              hoje,
+              ciclo,
+              briefings,
+              handsOff,
+              sessoesDelas.get(m.id) ?? (leuSessoes ? semSessao : null),
+              tarefasCentrais,
+              leuTarefas,
+            ),
           ),
       )),
     );
@@ -150,19 +172,33 @@ async function resumir(
   cicloDoControle: string,
   briefings: Set<string>,
   handsOff: Map<string, number>,
+  /** Null só quando a leitura falhou; sem sessão nenhuma vem a lista vazia. */
   sessoes: SessoesDaMentorada | null,
   tarefasCentrais: Map<string, TarefaDaMentoria[]>,
+  leuTarefas: boolean,
 ): Promise<ResumoDaMentorada> {
   // A base central já veio inteira. Só quem não tem nada lá é procurado na
   // base antiga dela, que é uma ida a mais e hoje são pouquíssimas.
   const daCentral = tarefasCentrais.get(normalizarId(m.id)) ?? [];
-  const tarefas =
-    daCentral.length > 0 ? daCentral : await tarefasDaBaseAntiga(m.id, true).catch(() => null);
+  let falhouAntiga = false;
+  const daAntiga =
+    daCentral.length > 0
+      ? null
+      : await tarefasDaBaseAntiga(m.id, true).catch(() => {
+          falhouAntiga = true;
+          return null;
+        });
+  // Sem base antiga, `tarefasDaBaseAntiga` devolve null para dizer "não
+  // procurei", e não "não consegui": aqui isso é lista vazia.
+  const tarefas = daCentral.length > 0 ? daCentral : (daAntiga ?? []);
 
   // O ciclo é o dela, não o do controle: cada mentorada anda no seu ritmo, e
   // olhar um ciclo em que ela não tem nada mostraria uma tela de zeros.
   const ciclo = sessoes?.ciclos[0] ?? cicloDoControle;
-  const doCiclo = (sessoes?.sessoes ?? []).filter((s) => s.ciclo === ciclo);
+  // Sessão com o ciclo em branco no controle conta no ciclo de agora, como já
+  // vale no banco de horas. Sem isto, cliente com dezessete sessões lançadas e
+  // nenhuma com ciclo aparecia aqui como se não tivesse nada marcado.
+  const doCiclo = (sessoes?.sessoes ?? []).filter((s) => (s.ciclo || ciclo) === ciclo);
   const realizadas = doCiclo.filter((s) => s.status === TUTORIA_REALIZADA);
   const aRealizar = doCiclo.filter((s) => TUTORIA_A_REALIZAR.includes(s.status));
   const temHora = (s: (typeof aRealizar)[number]) =>
@@ -244,7 +280,7 @@ async function resumir(
     ultimaSessao,
     diasSemSessao: ultimaSessao ? diasEntre(ultimaSessao, hoje) : null,
     ciclo,
-    incompleto: sessoes === null || tarefas === null,
+    incompleto: sessoes === null || !leuTarefas || falhouAntiga,
   };
 }
 

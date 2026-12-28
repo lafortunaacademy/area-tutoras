@@ -70,29 +70,47 @@ export async function avaliarSessao(
   nota: number,
   comentario: string,
 ): Promise<ResultadoAvaliacao> {
+  // Fora do try de propósito: aqui dentro pode haver um redirecionamento, e
+  // redirecionamento é coisa que o Next precisa receber, não engolir.
   await exigirAcessoAMentorada(mentoradaId);
-  const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
 
   if (!Number.isInteger(nota) || nota < NOTA_MINIMA || nota > NOTA_MAXIMA) {
     return { ok: false, erro: 'Escolha de uma a cinco estrelas.' };
   }
   if (comentario.length > 2000) return { ok: false, erro: 'Comentário muito longo.' };
 
-  const dados = await sessoesPorCiclo(mentorada).catch(() => null);
-  const dela = dados?.sessoes.find((s) => normalizarId(s.id) === normalizarId(sessaoId));
-  if (!dela) return { ok: false, erro: 'Essa sessão não é desta área.' };
-  if (!dela.realizada) return { ok: false, erro: 'Essa sessão ainda não aconteceu.' };
-
+  // Clicar numa estrela nunca pode derrubar a página.
+  //
+  // Antes a ação usava o guarda da área, que chama `notFound()` quando não
+  // acha a cliente, e lia o controle sem rede embaixo: qualquer tropeço de um
+  // lado ou do outro — o controle fora do ar por um segundo, a lista ainda
+  // fria — virava a tela de "alguma coisa não carregou", no lugar de uma
+  // sessão que simplesmente não foi avaliada. Uma nota que não gravou é um
+  // recado, não um desastre.
   try {
+    const { mentoradasDoModeloNovo } = await import('@/lib/notion/modelo');
+    const mentorada = (await mentoradasDoModeloNovo()).find(
+      (m) => normalizarId(m.id) === normalizarId(mentoradaId),
+    );
+    if (!mentorada) return { ok: false, erro: 'Não foi possível salvar agora.' };
+
+    const dados = await sessoesPorCiclo(mentorada).catch(() => null);
+    const dela = dados?.sessoes.find((s) => normalizarId(s.id) === normalizarId(sessaoId));
+    if (!dela) return { ok: false, erro: 'Essa sessão não é desta área.' };
+    if (!dela.realizada) return { ok: false, erro: 'Essa sessão ainda não aconteceu.' };
+
     const ok = await avaliar(mentorada.id, sessaoId, nota, comentario);
     if (!ok) return { ok: false, erro: 'Não foi possível salvar agora.' };
-  } catch {
+
+    revalidatePath(`/mentoradas/${mentorada.id}`);
+    revalidatePath(`/mentoradas/${mentorada.id}/processo`);
+    return { ok: true };
+  } catch (erro) {
+    // O motivo fica no registro do servidor, onde dá para ir ver; na tela
+    // dela, só o recado.
+    console.error('[avaliarSessao]', erro);
     return { ok: false, erro: 'Não foi possível salvar agora.' };
   }
-
-  revalidatePath(`/mentoradas/${mentorada.id}`);
-  revalidatePath(`/mentoradas/${mentorada.id}/processo`);
-  return { ok: true };
 }
 
 /* ------------------------------------------------------------------ *
