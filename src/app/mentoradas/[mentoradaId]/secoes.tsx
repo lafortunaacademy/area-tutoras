@@ -247,22 +247,26 @@ export function anosComSessao(sessoes: { data: string | null }[]): string[] {
 }
 
 /**
- * Todas as sessões dela, ano a ano.
+ * Todas as sessões dela, ciclo a ciclo.
  *
  * É o único lugar da área que olha para trás: o resto mostra só o ciclo de
- * agora. O recorte aqui é pelo ano da própria sessão, e não pelo ciclo do
- * controle — é assim que ela procura ("as que eu fiz em 2026") e, de quebra,
- * sessão com o ciclo em branco continua aparecendo em vez de sumir.
+ * agora. O recorte é pelo ciclo do controle, que é como a mentoria é vendida e
+ * contada — o ano era um recorte do calendário, e um ciclo que vira o ano
+ * aparecia partido em dois botões.
+ *
+ * O ciclo mais recente vem na frente. Sessão com o ciclo em branco no controle
+ * entra no de cima, para ser resolvida ali em vez de sumir da área; e enquanto
+ * nenhuma tiver ciclo, aparecem todas, sem botão nenhum.
  */
 export async function SecaoSessoes({
   mentorada,
-  anoPedido,
+  cicloPedido,
   detalhar,
   comAvaliacao,
 }: {
   mentorada: Mentorada;
-  /** Ano escolhido nos botões; sem ele, o mais recente em que ela tem sessão. */
-  anoPedido?: string;
+  /** Ciclo escolhido nos botões; sem ele, o mais recente em que ela tem sessão. */
+  cicloPedido?: string;
   detalhar: boolean;
   /**
    * As estrelas entram na linha de cada sessão realizada?
@@ -290,11 +294,13 @@ export async function SecaoSessoes({
   const comTutorias = temHub(produto);
   const todas = dados instanceof Error ? [] : dados.sessoes;
 
-  const anos = anosComSessao(todas);
-  const ano = anoPedido && anos.includes(anoPedido) ? anoPedido : (anos[0] ?? '');
-  // Sessão sem data nenhuma entra no ano de cima: ali ela aparece para ser
-  // resolvida, em vez de ficar fora de todos os anos.
-  const sessoes = todas.filter((s) => (s.data ? s.data.slice(0, 4) === ano : ano === anos[0]));
+  // Já vêm do mais recente para o mais antigo.
+  const osCiclos = dados instanceof Error ? [] : dados.ciclos;
+  const ciclo = cicloPedido && osCiclos.includes(cicloPedido) ? cicloPedido : (osCiclos[0] ?? '');
+  const sessoes =
+    osCiclos.length === 0
+      ? todas
+      : todas.filter((s) => (s.ciclo ? s.ciclo === ciclo : ciclo === osCiclos[0]));
 
   return (
     <Bloco
@@ -303,27 +309,28 @@ export async function SecaoSessoes({
       descricao={
         comTutorias
           ? 'Todas as suas sessões, separadas entre quem conduz.'
-          : 'Todas as suas sessões com a Fernanda, ano a ano.'
+          : 'Todas as suas sessões com a Fernanda, ciclo a ciclo.'
       }
       acao={
-        anos.length > 1 ? (
+        osCiclos.length > 1 ? (
           <SeletorDeAno
-            anos={anos}
-            selecionado={ano}
+            anos={osCiclos}
+            selecionado={ciclo}
             caminho={`/mentoradas/${mentorada.id}/processo`}
-            parametro="ano"
+            parametro="ciclo"
             ancora="sessoes"
+            etiqueta="Ciclo"
           />
-        ) : (
-          <span className="text-xs whitespace-nowrap text-texto-suave">{ano}</span>
-        )
+        ) : ciclo ? (
+          <span className="text-xs whitespace-nowrap text-texto-suave">{ciclo}</span>
+        ) : null
       }
     >
       {dados instanceof Error ? (
         <AvisoNotion erro={dados} detalhar={detalhar} />
       ) : (
         <SessoesEmAbas
-          key={ano}
+          key={ciclo}
           mentoradaId={mentorada.id}
           sessoes={sessoes}
           dona="Fernanda"

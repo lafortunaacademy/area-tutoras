@@ -21,12 +21,12 @@ export default async function ProcessoPage({
   searchParams,
 }: {
   params: Promise<{ mentoradaId: string }>;
-  /** `ano` é dos botões das sessões, o único recorte de ano que sobrou na área. */
-  searchParams: Promise<{ ano?: string }>;
+  /** `ciclo` é dos botões das sessões, o recorte da lista que olha para trás. */
+  searchParams: Promise<{ ciclo?: string }>;
 }) {
   const { mentoradaId } = await params;
   const visitante = await exigirAcessoAMentorada(mentoradaId);
-  const { ano: anoPedido } = await searchParams;
+  const { ciclo: cicloPedido } = await searchParams;
   const mentorada = await exigirMentoradaDoModeloNovo(mentoradaId);
   // O produto manda no nome da página e no cartão do rodapé: sem HUB não há
   // tutoria nenhuma aqui, e o título não pode prometer uma.
@@ -57,7 +57,7 @@ export default async function ProcessoPage({
           <Suspense fallback={<Carregando icone={Video} titulo="Todas as sessões" altura="h-48" />}>
             <SecaoSessoes
               mentorada={mentorada}
-              anoPedido={anoPedido}
+              cicloPedido={cicloPedido}
               detalhar={visitante.admin}
               comAvaliacao={!visitante.admin}
             />

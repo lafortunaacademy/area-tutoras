@@ -13,6 +13,7 @@ export function SeletorDeAno({
   ancora,
   rotulo = (ano) => ano,
   mesmoComUm = false,
+  etiqueta = 'Ano',
 }: {
   anos: string[];
   selecionado: string;
@@ -24,11 +25,13 @@ export function SeletorDeAno({
   rotulo?: (ano: string) => string;
   /** Mostra os botões mesmo quando só há um ano. */
   mesmoComUm?: boolean;
+  /** O que os botões escolhem, para quem ouve a tela: "Ano", "Ciclo". */
+  etiqueta?: string;
 }) {
   if (anos.length === 0 || (anos.length < 2 && !mesmoComUm)) return null;
 
   return (
-    <nav aria-label="Ano" className="flex flex-wrap items-center gap-1">
+    <nav aria-label={etiqueta} className="flex flex-wrap items-center gap-1">
       {anos.map((ano) => (
         <Link
           key={ano}
