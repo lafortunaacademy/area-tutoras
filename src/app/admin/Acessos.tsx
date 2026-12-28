@@ -230,7 +230,10 @@ export function ListaDeAcessos({
   return (
     <ul className="divide-y divide-borda/60">
       {pessoas.map((p) => (
-        <li key={p.id} className="flex items-center gap-3 px-5 py-2.5">
+        <li
+          key={p.id}
+          className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-borda/20"
+        >
           {tabela === 'tutoras' ? <FotoDoTime pessoa={p} /> : null}
 
           <div className="min-w-0 flex-1">

@@ -140,7 +140,12 @@ export default async function AdminPage() {
         <Cabecalho sessao={sessao} area="admin" />
       </div>
 
-      <div className="mx-auto max-w-4xl px-6 py-10">
+      {/* A largura toda da tela: são listas de uma linha por pessoa, com
+          nome, e-mail, ciclo e os botões no fim. Apertadas numa coluna de
+          meio monitor, nome e e-mail brigavam com os botões e a linha
+          quebrava; soltas, cada coisa fica no seu lugar e a lista das
+          clientes cabe de uma vez. */}
+      <div className="w-full px-6 py-10">
         <h1 className="display text-3xl italic">Olá, {sessao.real.nome.split(' ')[0]}.</h1>
 
         <section className="mt-8">
