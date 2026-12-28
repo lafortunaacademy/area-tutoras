@@ -7,6 +7,7 @@ import { mentoradasDoModeloNovo } from './modelo';
 import { normalizarId } from './carteira';
 import { relationIds, texto, titulo } from './props';
 import { hojeEmSaoPaulo } from '@/lib/hoje';
+import { CATALOGO, guardado } from './cache';
 
 /**
  * Antes desta data nenhuma cliente é liberada sozinha.
@@ -53,6 +54,15 @@ export async function cadastrosDasClientes(): Promise<Cadastro[]> {
     areaId: relationIds(p, CRM.areaDeMembros).map(normalizarId)[0] ?? null,
   }));
 }
+
+/**
+ * O mesmo cadastro, guardado por alguns minutos.
+ *
+ * São duzentas linhas, e três idas ao controle para trazê-las. A tela de
+ * acessos é a única que precisa da lista inteira, e ela não muda de minuto a
+ * minuto: cadastro novo aparece na próxima leitura.
+ */
+export const cadastrosGuardados = guardado('cadastros-das-clientes', cadastrosDasClientes, CATALOGO);
 
 /**
  * O usuário de login da cliente.

@@ -6,6 +6,8 @@ import { tutorasDoHub } from '@/lib/notion/hub';
 import { mentoradasDoModeloNovo } from '@/lib/notion/modelo';
 import { respostasSoltas } from '@/lib/notion/mapas';
 import { carteiraDaTutora, normalizarId } from '@/lib/notion/carteira';
+import { cadastrosGuardados } from '@/lib/notion/clientes';
+import { sessoesDeTodas } from '@/lib/notion/sessoesDaMentorada';
 import { ListaDeAcessos, NovoAcesso, type EstadoDaArea, type Pessoa } from './Acessos';
 import { RespostasDoMapa } from './RespostasDoMapa';
 
@@ -21,7 +23,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminPage() {
   const sessao = await exigirAdmin();
 
-  const [{ data: tutoras }, { data: clientes }, doHub, mentoradas, carteira, semDono] = await Promise.all([
+  const [{ data: tutoras }, { data: clientes }, doHub, mentoradas, carteira, semDono, cadastros] = await Promise.all([
     supabaseAdmin().from('tutoras').select('*').order('nome').returns<Tutora[]>(),
     supabaseAdmin()
       .from('mentoradas_acesso')
@@ -41,7 +43,20 @@ export default async function AdminPage() {
       () => null,
     ),
     respostasSoltas().catch(() => []),
+    // O cadastro do CRM é a lista de verdade das clientes. A tabela de acessos
+    // só diz quem já entra: quem ainda não foi liberada não tem linha lá, e
+    // por isso sumia desta tela inteira.
+    cadastrosGuardados().then(
+      (l) => l,
+      () => null,
+    ),
   ]);
+
+  // O ciclo de cada uma sai do mesmo índice de sessões que a Visão geral usa,
+  // então na prática já está guardado quando esta tela abre.
+  const sessoesDelas = mentoradas
+    ? await sessoesDeTodas(mentoradas).catch(() => new Map<string, { ciclos: string[] }>())
+    : new Map<string, { ciclos: string[] }>();
 
   const doTime: Pessoa[] = (tutoras ?? []).map((t) => ({
     id: t.id,
@@ -73,11 +88,51 @@ export default async function AdminPage() {
   // que falhou é uma lista vazia mesmo: lá não há 404 a evitar.
   const paraEscolher = (mentoradas ?? []).map((m) => ({ id: m.id, nome: m.nome }));
 
-  const daCasa: Pessoa[] = (clientes ?? []).map((c) => ({
-    ...c,
-    mentoradaId: c.notion_page_id,
-    area: estadoDaArea(c.notion_page_id),
-  }));
+  // A lista de clientes, montada do cadastro para fora.
+  //
+  // Cada cadastro do CRM que já tem área de membros ligada vira uma linha,
+  // tenha acesso ou não; quem já tem acesso traz o interruptor de sempre, e
+  // quem não tem traz o botão de liberar com o e-mail que o cadastro já
+  // carrega. No fim entram as liberações que não têm cadastro nenhum (um
+  // e-mail digitado à mão, um teste): elas existem e precisam aparecer.
+  const porEmail = new Map((clientes ?? []).map((c) => [c.email.trim().toLowerCase(), c]));
+  const porArea = new Map((mentoradas ?? []).map((m) => [normalizarId(m.id), m]));
+  const cicloDe = (id: string): string | null => {
+    const m = porArea.get(normalizarId(id));
+    return m ? (sessoesDelas.get(m.id)?.ciclos[0] ?? null) : null;
+  };
+
+  const comCadastro: Pessoa[] = (cadastros ?? [])
+    .filter((c) => c.areaId)
+    .map((c) => {
+      const acesso = porEmail.get(c.email);
+      const areaId = c.areaId as string;
+      const naArea = porArea.get(normalizarId(areaId));
+      return {
+        id: acesso?.id ?? c.id,
+        nome: naArea?.nome || c.nome,
+        email: c.email,
+        ativa: acesso?.ativa ?? false,
+        mentoradaId: areaId,
+        area: estadoDaArea(areaId),
+        ciclo: cicloDe(areaId),
+        aLiberar: !acesso,
+      };
+    })
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+  const comCadastroEmail = new Set((cadastros ?? []).filter((c) => c.areaId).map((c) => c.email));
+  const soNoBanco: Pessoa[] = (clientes ?? [])
+    .filter((c) => !comCadastroEmail.has(c.email.trim().toLowerCase()))
+    .map((c) => ({
+      ...c,
+      mentoradaId: c.notion_page_id,
+      area: estadoDaArea(c.notion_page_id),
+      ciclo: cicloDe(c.notion_page_id),
+    }));
+
+  const daCasa: Pessoa[] = [...comCadastro, ...soNoBanco];
+  const semArea = (cadastros ?? []).filter((c) => !c.areaId);
 
   return (
     <div className="min-h-dvh">
@@ -110,10 +165,30 @@ export default async function AdminPage() {
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-borda px-5 py-3">
                 <h3 className="text-sm font-medium">Clientes</h3>
                 <p className="text-xs text-texto-suave">
-                  {daCasa.filter((p) => p.ativa).length} com acesso · {daCasa.length} no total
+                  {cadastros === null
+                    ? 'o controle não respondeu agora'
+                    : `${daCasa.filter((p) => p.ativa).length} com acesso · ${daCasa.length} com área no cadastro`}
                 </p>
               </div>
               <ListaDeAcessos tabela="mentoradas_acesso" pessoas={daCasa} removivel />
+              {semArea.length > 0 ? (
+                <details className="border-t border-borda px-5 py-3 text-xs text-texto-suave">
+                  <summary className="cursor-pointer">
+                    {semArea.length} cadastros do CRM ainda sem área de membros ligada
+                  </summary>
+                  <p className="mt-2">
+                    Sem a área ligada no cadastro não há o que liberar: o acesso precisa saber qual área
+                    abrir. Ligue a área na linha dela no controle e ela aparece aqui em cima.
+                  </p>
+                  <ul className="mt-2 columns-2 gap-4">
+                    {semArea.map((c) => (
+                      <li key={c.id} className="break-inside-avoid py-0.5">
+                        {c.nome}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
               <NovoAcesso tipo="cliente" pessoas={paraEscolher} />
             </div>
           </div>

@@ -62,6 +62,20 @@ export type Pessoa = {
   /** Em que pé está a área dela, e por isso se dá para abri-la. */
   area?: EstadoDaArea;
   euMesma?: boolean;
+  /**
+   * Clientes: o ciclo que ela está vivendo, como está no controle.
+   *
+   * `null` é cliente sem sessão lançada, ou com as sessões lá e o Ciclo em
+   * branco — duas coisas que a tela precisa dizer, e não esconder.
+   */
+  ciclo?: string | null;
+  /**
+   * Clientes: o cadastro está no CRM e ainda não virou acesso.
+   *
+   * Aqui não há interruptor nem linha para apagar: o que existe é o botão de
+   * liberar, com o e-mail que o cadastro já traz.
+   */
+  aLiberar?: boolean;
 };
 
 /**
@@ -262,12 +276,27 @@ export function ListaDeAcessos({
             </form>
           ) : null}
 
-          <span className={`hidden text-[12px] sm:inline ${p.ativa ? 'text-ok' : 'text-texto-suave'}`}>
-            {p.ativa ? 'com acesso' : 'sem acesso'}
-          </span>
-          <Interruptor tabela={tabela} pessoa={p} />
+          {tabela === 'mentoradas_acesso' && p.ciclo !== undefined ? (
+            <span
+              className="shrink-0 text-[12px] whitespace-nowrap text-texto-suave"
+              title={p.ciclo ? `Ciclo em andamento no controle.` : 'Nenhuma sessão com ciclo preenchido no controle.'}
+            >
+              {p.ciclo ?? 'sem ciclo'}
+            </span>
+          ) : null}
 
-          {removivel && !p.euMesma ? (
+          {p.aLiberar ? (
+            <Liberar pessoa={p} />
+          ) : (
+            <>
+              <span className={`hidden text-[12px] sm:inline ${p.ativa ? 'text-ok' : 'text-texto-suave'}`}>
+                {p.ativa ? 'com acesso' : 'sem acesso'}
+              </span>
+              <Interruptor tabela={tabela} pessoa={p} />
+            </>
+          )}
+
+          {removivel && !p.euMesma && !p.aLiberar ? (
             <form action={tabela === 'tutoras' ? removerDoTime : removerAcesso}>
               <input type="hidden" name="id" value={p.id} />
               <button
@@ -283,6 +312,68 @@ export function ListaDeAcessos({
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Libera o acesso de um cadastro do CRM, com o e-mail que ele já traz.
+ *
+ * É a mesma ação do formulário de baixo, só que sem redigitar nada: a dupla
+ * cliente/e-mail já veio do controle. Libera uma, e a lista chega de novo do
+ * servidor para a linha trocar de estado.
+ */
+function Liberar({ pessoa }: { pessoa: Pessoa }) {
+  const [estado, acao, enviando] = useActionState(liberarAcesso, inicial);
+  // Liberar manda o e-mail de boas-vindas na hora. Um clique sem querer numa
+  // lista de trinta e cinco nomes é uma mensagem na caixa de uma cliente, e
+  // não há como buscá-la de volta: por isso o segundo clique.
+  const [confirmando, setConfirmando] = useState(false);
+  const router = useRouter();
+  useEffect(() => {
+    if (estado.ok) router.refresh();
+  }, [estado.ok, router]);
+
+  const pronta = pessoa.area === 'pronta';
+
+  return (
+    <form action={acao} className="flex shrink-0 items-center gap-2">
+      <input type="hidden" name="mentoradaId" value={pessoa.mentoradaId ?? ''} />
+      <input type="hidden" name="email" value={pessoa.email} />
+      {estado.erro ? (
+        <span className="text-[12px] text-parado" title={estado.erro}>
+          não deu
+        </span>
+      ) : null}
+      {confirmando ? (
+        <button
+          type="button"
+          onClick={() => setConfirmando(false)}
+          className="rounded-lg px-1.5 py-1 text-[12px] text-texto-suave transition hover:text-marca"
+        >
+          deixa
+        </button>
+      ) : null}
+      <button
+        type={confirmando ? 'submit' : 'button'}
+        onClick={confirmando ? undefined : () => setConfirmando(true)}
+        disabled={enviando || !pronta}
+        title={
+          !pronta
+            ? 'A área dela ainda não está pronta.'
+            : confirmando
+              ? `Libera e manda o e-mail de boas-vindas para ${pessoa.email}`
+              : `Liberar o acesso de ${pessoa.email}`
+        }
+        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] transition disabled:opacity-40 ${
+          confirmando
+            ? 'border-marca bg-marca text-superficie'
+            : 'border-borda text-texto-suave hover:border-marca hover:text-marca'
+        }`}
+      >
+        {enviando ? <Loader2 aria-hidden size={13} className="animate-spin" /> : <Plus aria-hidden size={13} />}
+        {confirmando ? 'Liberar e avisar' : 'Liberar'}
+      </button>
+    </form>
   );
 }
 
