@@ -173,18 +173,20 @@ export function ListaDeSessoes({
                   etiquetas empurravam o título para longe e cada linha
                   começava o nome num lugar diferente.
 
-                  Status e Tipo ficam na largura do que carregam (`w-px` com
-                  `nowrap`), e quem estica é o título: sem isso a tabela
-                  repartia a sobra entre todas e abria um vão entre a etiqueta
-                  e o nome que ela nomeia. */}
+                  Toda coluna fica na largura do que carrega, e a do título
+                  leva a sobra inteira (`w-full`). Repartida entre todas, a
+                  sobra abria um vão entre a etiqueta e o nome que ela nomeia —
+                  e o vão crescia justamente nas abas em que data e tutora
+                  estão vazias, que é quando a etiqueta mais precisa estar
+                  perto do nome. */}
               {[
                 { rotulo: 'Status', classe: 'w-px px-4' },
                 { rotulo: 'Tipo', classe: 'w-px pr-2 pl-4' },
-                { rotulo: 'Sessão', classe: 'px-2' },
-                { rotulo: 'Data', classe: 'px-4' },
-                { rotulo: 'Tutora', classe: 'px-4' },
-                ...(avaliacoes ? [{ rotulo: 'Como foi', classe: 'px-4' }] : []),
-                { rotulo: '', classe: 'px-2' },
+                { rotulo: 'Sessão', classe: 'w-full px-2' },
+                { rotulo: 'Data', classe: 'w-px px-4' },
+                { rotulo: 'Tutora', classe: 'w-px px-4' },
+                ...(avaliacoes ? [{ rotulo: 'Como foi', classe: 'w-px px-4' }] : []),
+                { rotulo: '', classe: 'w-px px-2' },
               ].map((c, i) => (
                 <th
                   key={i}
@@ -215,15 +217,15 @@ export function ListaDeSessoes({
                   <td className="w-px py-0.5 pr-2 pl-4 whitespace-nowrap">
                     {s.tipo ? <EtiquetaSessao tipo={s.tipo} cor={s.corTipo} /> : null}
                   </td>
-                  <td className="px-2 py-0.5 font-medium">
+                  <td className="w-full px-2 py-0.5 font-medium">
                     <button type="button" onClick={() => setAberta(s)} className="text-left hover:text-marca">
                       {/* Sem título na página, o nome é o próprio tipo: melhor
                           repetir a palavra do que deixar a linha anônima. */}
                       {s.sessao.trim() || s.tipo}
                     </button>
                   </td>
-                  <td className="px-4 py-0.5 whitespace-nowrap text-texto-suave tabular-nums">{dataCurta(s.data)}</td>
-                  <td className="px-4 py-0.5 text-texto-suave">
+                  <td className="w-px px-4 py-0.5 whitespace-nowrap text-texto-suave tabular-nums">{dataCurta(s.data)}</td>
+                  <td className="w-px px-4 py-0.5 whitespace-nowrap text-texto-suave">
                     <TutorasDaSessao equipe={s.equipe} nomes={s.tutoras} />
                   </td>
                   {avaliacoes ? (
