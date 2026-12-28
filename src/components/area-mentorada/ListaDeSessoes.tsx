@@ -169,7 +169,10 @@ export function ListaDeSessoes({
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b border-borda text-left">
-              {['Status', 'Sessão', 'Data', 'Tutora', ...(avaliacoes ? ['Como foi'] : []), ''].map((c, i) => (
+              {/* Tipo e título em colunas próprias: na mesma célula, as
+                  etiquetas empurravam o título para longe e cada linha
+                  começava o nome num lugar diferente. */}
+              {['Status', 'Tipo', 'Sessão', 'Data', 'Tutora', ...(avaliacoes ? ['Como foi'] : []), ''].map((c, i) => (
                 <th key={i} className="px-4 py-1 text-[12px] font-medium whitespace-nowrap text-texto-suave">
                   {c}
                 </th>
@@ -179,7 +182,7 @@ export function ListaDeSessoes({
           <tbody>
             {visiveis.length === 0 ? (
               <tr>
-                <td colSpan={avaliacoes ? 6 : 5} className="px-4 py-8 text-center text-sm text-texto-suave">
+                <td colSpan={avaliacoes ? 7 : 6} className="px-4 py-8 text-center text-sm text-texto-suave">
                   Nenhuma sessão aqui.
                 </td>
               </tr>
@@ -193,9 +196,14 @@ export function ListaDeSessoes({
                   className="h-8 cursor-pointer border-b border-borda/60 transition last:border-0 hover:bg-fundo"
                 >
                   <td className="px-4 py-0.5 whitespace-nowrap">{s.status ? <EtiquetaNotion texto={s.status} cor={s.corStatus} /> : null}</td>
+                  <td className="px-4 py-0.5 whitespace-nowrap">
+                    {s.tipo ? <EtiquetaSessao tipo={s.tipo} cor={s.corTipo} /> : null}
+                  </td>
                   <td className="px-4 py-0.5 font-medium">
                     <button type="button" onClick={() => setAberta(s)} className="text-left hover:text-marca">
-                      <NomeDaSessao sessao={s} />
+                      {/* Sem título na página, o nome é o próprio tipo: melhor
+                          repetir a palavra do que deixar a linha anônima. */}
+                      {s.sessao.trim() || s.tipo}
                     </button>
                   </td>
                   <td className="px-4 py-0.5 whitespace-nowrap text-texto-suave tabular-nums">{dataCurta(s.data)}</td>
