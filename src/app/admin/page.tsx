@@ -8,7 +8,7 @@ import { mentoradasDoModeloNovo } from '@/lib/notion/modelo';
 import { respostasSoltas } from '@/lib/notion/mapas';
 import { carteiraDaTutora, normalizarId } from '@/lib/notion/carteira';
 import { cadastrosGuardados } from '@/lib/notion/clientes';
-import { CRM_ATIVAS } from '@/lib/notion/config';
+import { CRM_ATIVAS, CRM_EQUIPE } from '@/lib/notion/config';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
 import { NOME_DO_PROGRAMA } from '@/lib/produto';
 import { ListaDeAcessos, NovoAcesso, type EstadoDaArea, type Pessoa } from './Acessos';
@@ -103,7 +103,8 @@ export default async function AdminPage({
   const porArea = new Map((mentoradas ?? []).map((m) => [normalizarId(m.id), m]));
 
   const ativa = (c: { status: string }) => CRM_ATIVAS.includes(c.status);
-  const todosOsCadastros = cadastros ?? [];
+  // A mesma base guarda a equipe, com status que só fazem sentido para ela.
+  const todosOsCadastros = (cadastros ?? []).filter((c) => !CRM_EQUIPE.includes(c.status));
   const escolhidos = todosOsCadastros.filter((c) =>
     filtro === 'todas' ? true : filtro === 'ativas' ? ativa(c) : !ativa(c),
   );
@@ -125,6 +126,7 @@ export default async function AdminPage({
           nome: naArea?.nome || c.nome,
           email: c.email,
           ativa: acesso?.ativa ?? false,
+          foto: naArea?.foto ?? null,
           mentoradaId: c.areaId ?? undefined,
           cadastroId: c.id,
           area: c.areaId ? estadoDaArea(c.areaId) : 'sem-area',

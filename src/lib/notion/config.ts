@@ -329,12 +329,23 @@ export const CRM = {
 /**
  * Quem ainda é cliente da casa.
  *
- * O resto — Finalizada, Desistiu, Desligada — é histórico: continua no
- * cadastro, mas não aparece quando a lista está filtrada por quem está em
- * andamento. Onboarding e Contratada entram aqui porque são clientes que
- * acabaram de chegar: é justamente delas que a área precisa ser montada.
+ * O resto — Finalizada, Desistiu — é histórico: continua no cadastro, mas não
+ * aparece quando a lista está filtrada por quem está em andamento. Onboarding
+ * entra aqui porque é cliente que acabou de chegar: é justamente dela que a
+ * área precisa ser montada.
  */
-export const CRM_ATIVAS: readonly string[] = ['Em andamento', 'Onboarding', 'Contratada', 'Em pausa'];
+export const CRM_ATIVAS: readonly string[] = ['Em andamento', 'Onboarding', 'Em pausa'];
+
+/**
+ * Status que não são de cliente nenhuma.
+ *
+ * A mesma base guarda quem é da equipe, e para a equipe o status quer dizer
+ * outra coisa: "Contratada" é quem foi contratada para trabalhar aqui, e
+ * "Desligada", quem saiu. Nenhuma das duas tem área de membros, e nenhuma
+ * tem o que ser liberado — elas não entram na lista de clientes em filtro
+ * nenhum.
+ */
+export const CRM_EQUIPE: readonly string[] = ['Contratada', 'Desligada'];
 
 export const MAPA = {
   titulo: 'Nome',

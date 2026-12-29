@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, Check, Eye, Loader2, Plus, X } from 'lucide-react';
+import { Retrato } from '@/components/Retrato';
 import {
   alternarAcesso,
   alternarTipo,
@@ -62,7 +63,10 @@ export type Pessoa = {
   admin?: boolean;
   /** Time interno: a página dela na base Tutoras, de onde vem a foto. */
   fotoId?: string | null;
-  /** Time interno: o retrato enviado à mão, de quem não é tutora. */
+  /**
+   * O retrato. No time interno é o enviado à mão, de quem não é tutora; nas
+   * clientes é o ícone da página dela no controle.
+   */
   foto?: string | null;
   /** Clientes: a página dela no Notion, para abrir a área como ela vê. */
   mentoradaId?: string;
@@ -281,7 +285,11 @@ export function ListaDeAcessos({
             <tr key={p.id} className="transition-colors hover:bg-borda/20">
               <td className="px-5 py-2">
                 <div className="flex items-center gap-3">
-                  {doTime ? <FotoDoTime pessoa={p} /> : null}
+                  {doTime ? (
+                    <FotoDoTime pessoa={p} />
+                  ) : (
+                    <Retrato nome={p.nome} foto={p.foto ?? null} tamanho="size-7" />
+                  )}
                   <span className="font-medium">{p.nome}</span>
                 </div>
               </td>
