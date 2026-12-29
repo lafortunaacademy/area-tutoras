@@ -464,13 +464,14 @@ function ConteudoDaSessao({
   const podeEditar = Boolean(detalhe.podeEditar);
 
   const gravacao = (b?: BlocoSimples) => (
-    <section key={b?.id ?? 'gravacao'} className="rounded-xl border border-borda px-4 py-3">
-      <h3 className="mb-2 text-sm font-medium">{b?.texto || 'Gravação'}</h3>
-      <Gravacao url={acharVideo(b ? [b] : detalhe.blocos)} />
-      {podeEditar ? (
-        <EditarGravacao temVideo={Boolean(acharVideo(detalhe.blocos))} aoSalvar={salvarGravacao} />
-      ) : null}
-    </section>
+    <SecaoDeGravacao
+      key={b?.id ?? 'gravacao'}
+      titulo={b?.texto || 'Gravação'}
+      url={acharVideo(b ? [b] : detalhe.blocos)}
+      temVideo={Boolean(acharVideo(detalhe.blocos))}
+      podeEditar={podeEditar}
+      aoSalvar={salvarGravacao}
+    />
   );
 
   const tarefas = (b?: BlocoSimples) => (
@@ -539,6 +540,36 @@ function ConteudoDaSessao({
   );
 }
 
+/**
+ * O quadro da gravação.
+ *
+ * Sem vídeo e sem como subir um, o quadro inteiro some: um retângulo vazio com
+ * "Sem gravação" escrito dentro não diz nada que o vazio já não diga, e a
+ * cliente não tem o que fazer com a informação.
+ */
+function SecaoDeGravacao({
+  titulo,
+  url,
+  temVideo,
+  podeEditar,
+  aoSalvar,
+}: {
+  titulo: string;
+  url: string | null;
+  temVideo: boolean;
+  podeEditar: boolean;
+  aoSalvar: (valor: string | File) => Promise<string | null>;
+}) {
+  if (!url && !podeEditar) return null;
+  return (
+    <section className="rounded-xl border border-borda px-4 py-3">
+      <h3 className="mb-2 text-sm font-medium">{titulo}</h3>
+      <Gravacao url={url} />
+      {podeEditar ? <EditarGravacao temVideo={temVideo} aoSalvar={aoSalvar} /> : null}
+    </section>
+  );
+}
+
 /** O primeiro vídeo que aparecer nos blocos — é ele que o player mostra. */
 function acharVideo(blocos: BlocoSimples[]): string | null {
   for (const b of blocos) {
@@ -574,13 +605,17 @@ function EditarGravacao({ temVideo, aoSalvar }: { temVideo: boolean; aoSalvar: (
 
   return (
     <div className="mt-3 space-y-2">
-      <p className="flex gap-2 rounded-lg bg-marca-suave/60 px-3 py-2 text-xs leading-relaxed text-texto-suave">
-        <Info aria-hidden size={14} className="mt-0.5 shrink-0" />
-        <span>
-          O ideal é que o vídeo esteja numa pasta do Google Drive ou salvo no YouTube (pode ser como não listado): é só
-          colar o link abaixo. Arquivo enviado por aqui tem limite de {LIMITE_DO_VIDEO_MB} MB.
-        </span>
-      </p>
+      {/* O aviso é para quem ainda vai subir a gravação. Com o vídeo no lugar
+          ele só ocupa espaço; se alguém tirar a gravação, ele volta. */}
+      {temVideo ? null : (
+        <p className="flex gap-2 rounded-lg bg-marca-suave/60 px-3 py-2 text-xs leading-relaxed text-texto-suave">
+          <Info aria-hidden size={14} className="mt-0.5 shrink-0" />
+          <span>
+            O ideal é que o vídeo esteja numa pasta do Google Drive ou salvo no YouTube (pode ser como não listado): é só
+            colar o link abaixo. Arquivo enviado por aqui tem limite de {LIMITE_DO_VIDEO_MB} MB.
+          </span>
+        </p>
+      )}
       <input
         type="url"
         value={link}
@@ -639,14 +674,14 @@ function EditarGravacao({ temVideo, aoSalvar }: { temVideo: boolean; aoSalvar: (
 
 /** YouTube, Vimeo e Loom viram player embutido; arquivo enviado ao Notion toca direto; o resto vira link. */
 function Gravacao({ url }: { url: string | null }) {
-  if (!url) return <p className="text-sm text-texto-suave">Sem gravação.</p>;
+  if (!url) return null;
 
   const youtube = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/);
   const vimeo = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
   const loom = url.match(/loom\.com\/(?:share|embed)\/([\w-]+)/);
   const drive = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/);
   const embed = youtube
-    ? `https://www.youtube.com/embed/${youtube[1]}`
+    ? `https://www.youtube-nocookie.com/embed/${youtube[1]}?rel=0&modestbranding=1&playsinline=1`
     : vimeo
       ? `https://player.vimeo.com/video/${vimeo[1]}`
       : loom
@@ -657,13 +692,41 @@ function Gravacao({ url }: { url: string | null }) {
 
   if (embed) {
     return (
-      <div className="aspect-video overflow-hidden rounded-lg bg-superficie-2">
+      <div className="relative aspect-video overflow-hidden rounded-lg bg-superficie-2">
         <iframe src={embed} title="Gravação da sessão" allow="fullscreen; picture-in-picture" allowFullScreen className="size-full" />
+        {/*
+          A gravação é para ser assistida aqui dentro.
+          O player do YouTube tem várias saídas para o site deles: o título e o
+          canal em cima, o "Assista no YouTube" e o logo embaixo à direita, o
+          compartilhar embaixo à esquerda. Os três vidros cobrem essas áreas e o
+          clique não as atravessa. As medidas vieram de conferir o player no
+          navegador, nos dois estados: parado e tocando.
+          O que continua valendo: dar play, arrastar a linha do tempo, tela
+          cheia, volume, legenda e as opções, que ficam no canto de cima à
+          direita, fora do vidro.
+        */}
+        {youtube ? (
+          <>
+            <span aria-hidden className="absolute left-0 right-[18%] top-0 block h-14" />
+            <span aria-hidden className="absolute bottom-0 right-0 block h-14 w-[45%]" />
+            <span aria-hidden className="absolute bottom-0 left-0 block h-14 w-20" />
+          </>
+        ) : null}
       </div>
     );
   }
   if (/\.(mp4|mov|webm|m4v)(\?|$)/i.test(url) || url.includes('prod-files-secure') || url.includes('amazonaws.com')) {
-    return <video src={url} controls className="w-full rounded-lg" />;
+    // Sem baixar e sem menu do botão direito: a gravação se assiste aqui.
+    return (
+      <video
+        src={url}
+        controls
+        controlsList="nodownload noplaybackrate noremoteplayback"
+        disablePictureInPicture
+        onContextMenu={(e) => e.preventDefault()}
+        className="w-full rounded-lg"
+      />
+    );
   }
   return (
     <a href={url} target="_blank" rel="noreferrer" className="text-sm text-marca underline underline-offset-2">
@@ -1000,15 +1063,15 @@ function Anexos({
     setLink('');
   }
 
+  // Nada posto e sem como pôr: o quadro inteiro some, em vez de anunciar que
+  // está vazio para quem não pode preenchê-lo.
+  if (!postos.length && !podeEditar) return null;
+
   return (
     <section className="rounded-xl border border-borda px-4 py-3">
       <h3 className="mb-2 text-sm font-medium">{bloco.texto || 'Links e arquivos'}</h3>
 
-      {postos.length ? (
-        <BlocosNotion blocos={postos} />
-      ) : (
-        <p className="text-sm text-texto-suave">Nada por aqui ainda.</p>
-      )}
+      {postos.length ? <BlocosNotion blocos={postos} /> : null}
 
       {podeEditar ? (
         <div className="mt-3 space-y-2">
