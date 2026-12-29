@@ -293,36 +293,61 @@ export async function cicloMaisRecente(): Promise<string> {
 
 
 /**
- * A ordem da lista: o que ainda vai acontecer em cima, o que já aconteceu
- * embaixo, e dentro de cada grupo pela data.
+ * A ordem da lista, a mesma do controle: data prevista do mais antigo para o
+ * mais novo, depois mês previsto, depois o nome da sessão.
  *
- * Quem abre a lista está olhando para a frente — o próximo encontro é a
- * primeira linha. O histórico continua ali, logo abaixo, na mesma ordem de
- * calendário, sem precisar de filtro.
+ * É a ordenação da view "Sessões" em "Acompanhamento de clientes", e por isso
+ * é esta. A lista aqui e a lista lá são a mesma lista: se a ordem diverge, a
+ * equipe passa a conferir uma coisa olhando para outra.
  *
- * Sessão sem data vai para o fim do grupo dela: data vazia não é data zero.
+ * Antes era o que falta em cima e o que já aconteceu embaixo. Lia-se bem numa
+ * tela só, e desencontrava de todas as outras.
+ *
+ * Sem data, a sessão cai para depois das datadas e se resolve pelo mês —
+ * data vazia não é data zero. Sem mês tampouco, vale o nome.
  */
 function ordenar(sessoes: SessaoDaLista[]): SessaoDaLista[] {
-  return [...sessoes].sort(
-    (a, b) =>
-      Number(realizada(a)) - Number(realizada(b)) ||
-      compararDatas(a, b) ||
-      compararNomes(a.sessao, b.sessao),
-  );
+  return [...sessoes].sort(compararSessoes);
 }
 
-const realizada = (s: SessaoDaLista) => s.realizada || s.status === 'Realizada';
+/** A ordem do controle, para quem monta a própria lista de sessões. */
+export function compararSessoes(a: SessaoDaLista, b: SessaoDaLista): number {
+  return compararPrevistas(a, b) || compararMeses(a, b) || compararNomes(a.sessao, b.sessao);
+}
 
-/** A data que vale é a realizada, quando existe; senão a prevista. */
-function compararDatas(a: SessaoDaLista, b: SessaoDaLista): number {
-  const data = (s: SessaoDaLista) => (s.dataRealizada ?? s.dataPrevista ?? s.data ?? '').slice(0, 10);
-  const da = data(a);
-  const db = data(b);
+/** Pela data prevista, antigo antes de novo; sem data por último. */
+function compararPrevistas(a: SessaoDaLista, b: SessaoDaLista): number {
+  const da = (a.dataPrevista ?? '').slice(0, 10);
+  const db = (b.dataPrevista ?? '').slice(0, 10);
   if (!da && !db) return 0;
   if (!da) return 1;
   if (!db) return -1;
   return da.localeCompare(db);
 }
+
+/**
+ * Pelo mês previsto, de janeiro a dezembro.
+ *
+ * As opções no controle são "1 | Janeiro" … "12 | Dezembro", e é o número que
+ * manda: em ordem alfabética, agosto viria antes de abril. Sem mês vai para o
+ * fim, como lá.
+ */
+function compararMeses(a: SessaoDaLista, b: SessaoDaLista): number {
+  return ordemDoMes(a.mesPrevisto) - ordemDoMes(b.mesPrevisto);
+}
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** "3 | Março" é 3. Escrito só por extenso, vale o nome. Vazio vai para o fim. */
+function ordemDoMes(mes: string): number {
+  if (!mes) return 99;
+  const numero = mes.match(/\d{1,2}/);
+  if (numero && Number(numero[0]) >= 1 && Number(numero[0]) <= 12) return Number(numero[0]);
+  const i = MESES.findIndex((m) => semAcento(mes).includes(m));
+  return i === -1 ? 98 : i + 1;
+}
+
+
 
 function compararNomes(a: string, b: string): number {
   return a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });

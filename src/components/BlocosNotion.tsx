@@ -1,7 +1,29 @@
 'use client';
 
+import { createContext, useContext } from 'react';
 import { Check, X } from 'lucide-react';
 import type { BlocoSimples } from '@/lib/notion/blocks';
+
+/**
+ * O que escrever no lugar do nome de um arquivo ou de um link.
+ *
+ * Dentro de uma sessão, o nome do arquivo no controle é ruído —
+ * "Resumo_Encontro_-_Luiza_Sales_21.01.pdf" não diz nada que o título do
+ * quadro já não diga, e o que a cliente precisa saber é que ali se clica.
+ * Fora da sessão continua valendo o nome: numa lista de materiais, três
+ * linhas iguais não se distinguem.
+ */
+const RotuloDeArquivo = createContext<string | null>(null);
+
+export function ArquivosComRotulo({
+  rotulo,
+  children,
+}: {
+  rotulo: string;
+  children: React.ReactNode;
+}) {
+  return <RotuloDeArquivo.Provider value={rotulo}>{children}</RotuloDeArquivo.Provider>;
+}
 
 /** Renderiza os blocos que a Route Handler devolveu. */
 export function BlocosNotion({
@@ -185,17 +207,7 @@ function Bloco({
     case 'bookmark':
     case 'embed':
     case 'link_preview':
-      return bloco.url ? (
-        <a
-          href={bloco.url}
-          target="_blank"
-          rel="noreferrer"
-          className="text-marca underline underline-offset-2"
-          title={bloco.url}
-        >
-          {bloco.legenda || bloco.texto || rotuloDeLink(bloco.url)}
-        </a>
-      ) : null;
+      return bloco.url ? <Arquivo bloco={bloco} /> : null;
 
     case 'table':
       return (
@@ -334,4 +346,20 @@ function encurtar(texto: string, limite = 48): string {
 /** Tem algo para mostrar (texto, arquivo/imagem) em si ou em algum filho? */
 function temConteudo(b: BlocoSimples): boolean {
   return Boolean(b.texto.trim() || b.url) || b.filhos.some(temConteudo);
+}
+
+/** Um arquivo ou link: o nome que vem do controle, ou o rótulo fixo de quem pediu um. */
+function Arquivo({ bloco }: { bloco: BlocoSimples }) {
+  const rotulo = useContext(RotuloDeArquivo);
+  return (
+    <a
+      href={bloco.url}
+      target="_blank"
+      rel="noreferrer"
+      className="text-marca underline underline-offset-2"
+      title={bloco.url}
+    >
+      {rotulo ?? (bloco.legenda || bloco.texto || rotuloDeLink(bloco.url ?? ''))}
+    </a>
+  );
 }

@@ -238,7 +238,6 @@ function Resposta({
         }}
         onBlur={gravar}
         rows={Math.min(8, Math.max(2, texto.split('\n').length + 1))}
-        placeholder="Escreva sua resposta"
         className="w-full resize-y rounded-lg border border-borda bg-superficie px-3 py-2 text-sm outline-none transition focus:border-marca focus:ring-2 focus:ring-marca/20"
       />
       <p className="h-4 text-right text-[12px] text-texto-suave" aria-live="polite">

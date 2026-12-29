@@ -105,31 +105,11 @@ export default async function MentoradaPage({
   const ehTutoria = (s: { tipo: string; tutoras: string[] }) =>
     s.tipo ? s.tipo.toLowerCase().startsWith('tutoria') : s.tutoras.some((t) => !t.toLowerCase().includes('fernanda'));
 
-  const quando = (s: { dataRealizada: string | null; dataPrevista: string | null }) =>
-    s.dataRealizada ?? s.dataPrevista ?? '';
-
-  /**
-   * A ordem da lista é a ordem do trabalho da tutora.
-   *
-   * Em cima o que ainda vai acontecer, da próxima para a mais distante, porque
-   * é disso que ela precisa hoje. Logo abaixo o que ainda não tem data: está
-   * pendente do mesmo jeito, e no fim da lista ninguém marcava. Embaixo de
-   * tudo o que já foi realizado, da mais recente para a mais antiga, que é
-   * histórico e se consulta de vez em quando.
-   */
-  const ordem = (s: { status: string; dataRealizada: string | null; dataPrevista: string | null }) => {
-    if (s.status === TUTORIA_REALIZADA) return 2;
-    return s.dataPrevista ? 0 : 1;
-  };
-
-  const tutoriasDoCiclo = (dasSessoes?.sessoes ?? [])
-    .filter((s) => s.ciclo === ciclo && ehTutoria(s))
-    .sort((a, b) => {
-      const grupo = ordem(a) - ordem(b);
-      if (grupo !== 0) return grupo;
-      // Realizadas: da mais recente para trás. O resto: da mais próxima em diante.
-      return ordem(a) === 2 ? quando(b).localeCompare(quando(a)) : quando(a).localeCompare(quando(b));
-    });
+  // A ordem é a que vem da leitura, que é a do controle: data prevista, mês
+  // previsto, nome. Esta tela já ordenou de outro jeito — o que falta em cima,
+  // o histórico embaixo —, e ler a mesma lista em duas ordens diferentes
+  // conforme a tela custa mais do que economiza.
+  const tutoriasDoCiclo = (dasSessoes?.sessoes ?? []).filter((s) => s.ciclo === ciclo && ehTutoria(s));
 
   const sessoesPorPilar = tutorias
     ? await sessoesDosPilares(

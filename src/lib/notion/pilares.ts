@@ -21,7 +21,7 @@ import { normalizarId, type Mentorada } from './carteira';
 import { acharFilho, ehCallout, paginaDaAreaDeMembros } from './gestao';
 import { especialidadesDasTutoras } from './hub';
 import { titulo } from './props';
-import { sessoesPorCiclo, type SessaoDaLista } from './sessoesDaMentorada';
+import { compararSessoes, sessoesPorCiclo, type SessaoDaLista } from './sessoesDaMentorada';
 
 /**
  * Os pilares da página Tutorias da mentorada (Líder, Dinheiro, Negócio), cada
@@ -474,21 +474,7 @@ function sessoesDoTema(tituloDaTutoria: string, ctx: Contexto): SessaoDaLista[] 
         temas.has(normal(s.tema)) ||
         s.tutoraIds.some((id) => (ctx.especialidades.get(normalizarId(id)) ?? []).some((e) => especialidades.has(normal(e)))),
     )
-    .sort(
-      (a, b) =>
-        ordemDoMes(a.mesPrevisto) - ordemDoMes(b.mesPrevisto) ||
-        (a.dataRealizada ?? '9999').localeCompare(b.dataRealizada ?? '9999') ||
-        a.sessao.localeCompare(b.sessao, 'pt-BR', { numeric: true }),
-    );
-}
-
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-function ordemDoMes(mes: string): number {
-  if (!mes) return 99;
-  const numero = mes.match(/\d{1,2}/);
-  if (numero && Number(numero[0]) >= 1 && Number(numero[0]) <= 12) return Number(numero[0]);
-  const i = MESES.findIndex((m) => normal(mes).includes(m));
-  return i === -1 ? 98 : i + 1;
+    .sort(compararSessoes);
 }
 
 const normal = (t: string) =>

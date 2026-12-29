@@ -6,7 +6,7 @@ import { Check, ChevronRight, FileText, Info, Link2, Loader2, Plus, Upload, X } 
 import type { SessaoDaLista } from '@/lib/notion/sessoesDaMentorada';
 import { naPortaDasClientes } from '@/lib/portas';
 import type { BlocoSimples } from '@/lib/notion/blocks';
-import { BlocosNotion } from '@/components/BlocosNotion';
+import { ArquivosComRotulo, BlocosNotion } from '@/components/BlocosNotion';
 import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import { EtiquetaSessao } from './EtiquetaSessao';
 import { ProximosPassos, buscarTarefas } from '@/components/tutorias/FormularioDoApp';
@@ -505,32 +505,37 @@ function ConteudoDaSessao({
   const temTarefas = detalhe.blocos.some(ehTarefas);
   const temGravacao = detalhe.blocos.some(ehGravacao) || Boolean(acharVideo(detalhe.blocos));
 
+  /*
+   * Dentro da sessão, arquivo e link aparecem como "Clique para acessar".
+   * O nome do arquivo no controle não diz nada que o título do quadro já não
+   * diga, e o que importa é que ali se clica.
+   */
   return (
-    <>
-      {podeEditar ? (
-        <FormularioPreSessao
-          blocos={detalhe.blocos}
-          materialId=""
-          mentoradaId={mentoradaId}
-          aoSalvar={aoSalvar}
-          endereco={{ url: endereco, metodo: 'PATCH' }}
-          pergunta={proprio}
-          paginaFilha={paginaFilha}
-        />
-      ) : (
-        detalhe.blocos.map(
-          (b) => proprio(b) ?? (b.tipo === 'child_page' ? paginaFilha(b) : <BlocosNotion key={b.id} blocos={[b]} />),
-        )
-      )}
+    <ArquivosComRotulo rotulo="Clique para acessar">
+        {podeEditar ? (
+          <FormularioPreSessao
+            blocos={detalhe.blocos}
+            materialId=""
+            mentoradaId={mentoradaId}
+            aoSalvar={aoSalvar}
+            endereco={{ url: endereco, metodo: 'PATCH' }}
+            pergunta={proprio}
+            paginaFilha={paginaFilha}
+          />
+        ) : (
+          detalhe.blocos.map(
+            (b) => proprio(b) ?? (b.tipo === 'child_page' ? paginaFilha(b) : <BlocosNotion key={b.id} blocos={[b]} />),
+          )
+        )}
 
-      {detalhe.blocos.length === 0 ? (
-        <p className="text-sm text-texto-suave">Esta sessão ainda não tem conteúdo no Notion.</p>
-      ) : null}
+        {detalhe.blocos.length === 0 ? (
+          <p className="text-sm text-texto-suave">Esta sessão ainda não tem conteúdo no Notion.</p>
+        ) : null}
 
-      {/* O modelo pode não trazer estas duas; elas valem para toda sessão. */}
-      {temTarefas ? null : tarefas()}
-      {temGravacao ? null : gravacao()}
-    </>
+        {/* O modelo pode não trazer estas duas; elas valem para toda sessão. */}
+        {temTarefas ? null : tarefas()}
+        {temGravacao ? null : gravacao()}
+    </ArquivosComRotulo>
   );
 }
 
