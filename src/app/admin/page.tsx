@@ -102,11 +102,20 @@ export default async function AdminPage({
   const porEmail = new Map((clientes ?? []).map((c) => [c.email.trim().toLowerCase(), c]));
   const porArea = new Map((mentoradas ?? []).map((m) => [normalizarId(m.id), m]));
 
-  const ativa = (c: { status: string }) => CRM_ATIVAS.includes(c.status);
+  // Ativa é quem está em andamento E já tem área ligada no cadastro. Sem a
+  // área não há o que liberar nem o que abrir: a linha seria um nome com
+  // cinco traços.
+  //
+  // Inativa é pelo status, só. A cliente em andamento que ainda não foi
+  // ligada a uma área não é inativa coisa nenhuma — ela fica fora dos dois
+  // recortes e aparece em Todas, que é onde se procura alguém que sumiu.
+  const ativa = (c: { status: string; areaId: string | null }) =>
+    CRM_ATIVAS.includes(c.status) && Boolean(c.areaId);
+  const inativa = (c: { status: string }) => !CRM_ATIVAS.includes(c.status);
   // A mesma base guarda a equipe, com status que só fazem sentido para ela.
   const todosOsCadastros = (cadastros ?? []).filter((c) => !CRM_EQUIPE.includes(c.status));
   const escolhidos = todosOsCadastros.filter((c) =>
-    filtro === 'todas' ? true : filtro === 'ativas' ? ativa(c) : !ativa(c),
+    filtro === 'todas' ? true : filtro === 'ativas' ? ativa(c) : inativa(c),
   );
 
   const comCadastro: Pessoa[] = (
@@ -153,7 +162,7 @@ export default async function AdminPage({
   const daCasa: Pessoa[] = [...comCadastro, ...soNoBanco];
   const quantas = {
     ativas: todosOsCadastros.filter(ativa).length,
-    inativas: todosOsCadastros.filter((c) => !ativa(c)).length,
+    inativas: todosOsCadastros.filter(inativa).length,
     todas: todosOsCadastros.length,
   };
 
