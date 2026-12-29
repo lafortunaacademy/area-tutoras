@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, Check, Eye, Loader2, Plus, X } from 'lucide-react';
 import { Retrato } from '@/components/Retrato';
+import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import {
   alternarAcesso,
   alternarTipo,
@@ -86,6 +87,8 @@ export type Pessoa = {
    * cadastro sem ciclo nenhum ligado, que a tela diz em vez de esconder.
    */
   ciclo?: string | null;
+  /** Clientes: a cor do ciclo no controle, para a etiqueta ser a mesma lá e aqui. */
+  corCiclo?: string;
   /**
    * Clientes: o cadastro está no CRM e ainda não virou acesso.
    *
@@ -310,8 +313,14 @@ export function ListaDeAcessos({
                   <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave">
                     {p.programa || '—'}
                   </td>
-                  <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave">
-                    {p.ciclo ?? <span title="Nenhum ciclo ligado a ela no cadastro.">—</span>}
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    {p.ciclo ? (
+                      <EtiquetaNotion texto={p.ciclo} cor={p.corCiclo ?? 'default'} />
+                    ) : (
+                      <span className="text-[12px] text-texto-suave" title="Nenhum ciclo ligado a ela no cadastro.">
+                        —
+                      </span>
+                    )}
                   </td>
                 </>
               )}

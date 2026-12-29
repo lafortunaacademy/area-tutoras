@@ -251,17 +251,39 @@ function semAcento(t: string): string {
 }
 
 /**
+ * As opções da propriedade `Ciclo` no controle, com a cor de cada uma.
+ *
+ * É a lista de ciclos que existem, venha a mentorada a ter sessão neles ou
+ * não, e é de onde sai a cor que o Notion mostra em cada etiqueta.
+ */
+const opcoesDeCiclo = guardado('opcoes-de-ciclo', async (): Promise<{ nome: string; cor: string }[]> => {
+  const schema = await resolverDatabaseId('tutorias').then(getDatabase);
+  const prop = Object.values(schema.properties).find((p) => p.name === TUTORIA.ciclo) as
+    | { select?: { options: { name: string; color?: string }[] } }
+    | undefined;
+
+  return (prop?.select?.options ?? []).map((o) => ({ nome: o.name, cor: o.color ?? 'default' }));
+});
+
+/**
  * Todos os ciclos do controle, pelas opções da propriedade `Ciclo` no Notion —
  * e não só aqueles em que a mentorada teve sessão. O mais recente vem primeiro.
  */
-export const ciclosDoControle = guardado('ciclos', async (): Promise<string[]> => {
-  const schema = await resolverDatabaseId('tutorias').then(getDatabase);
-  const prop = Object.values(schema.properties).find((p) => p.name === TUTORIA.ciclo) as
-    | { select?: { options: { name: string }[] } }
-    | undefined;
+export async function ciclosDoControle(): Promise<string[]> {
+  return ordenarCiclos((await opcoesDeCiclo()).map((o) => o.nome));
+}
 
-  return ordenarCiclos((prop?.select?.options ?? []).map((o) => o.name));
-});
+/**
+ * A cor de cada ciclo, pelo nome, como está no controle.
+ *
+ * Serve para a etiqueta do ciclo ser a mesma cor em qualquer tela: a lista de
+ * sessões e a lista de clientes mostram o mesmo "Ciclo 3" verde.
+ */
+export async function coresDosCiclos(): Promise<Record<string, string>> {
+  const porNome: Record<string, string> = {};
+  for (const o of await opcoesDeCiclo()) porNome[o.nome] = o.cor;
+  return porNome;
+}
 
 /** O ciclo atual: o último criado no controle. */
 export async function cicloMaisRecente(): Promise<string> {

@@ -10,6 +10,7 @@ import { carteiraDaTutora, normalizarId } from '@/lib/notion/carteira';
 import { cadastrosGuardados } from '@/lib/notion/clientes';
 import { CRM_ATIVAS, CRM_EQUIPE } from '@/lib/notion/config';
 import { produtoDaMentorada } from '@/lib/notion/produtoDaCliente';
+import { coresDosCiclos } from '@/lib/notion/sessoesDaMentorada';
 import { NOME_DO_PROGRAMA } from '@/lib/produto';
 import { ListaDeAcessos, NovoAcesso, type EstadoDaArea, type Pessoa } from './Acessos';
 import { RespostasDoMapa } from './RespostasDoMapa';
@@ -32,7 +33,16 @@ export default async function AdminPage({
   const { clientes: filtroPedido } = await searchParams;
   const filtro = filtroPedido === 'inativas' || filtroPedido === 'todas' ? filtroPedido : 'ativas';
 
-  const [{ data: tutoras }, { data: clientes }, doHub, mentoradas, carteira, semDono, cadastros] = await Promise.all([
+  const [
+    { data: tutoras },
+    { data: clientes },
+    doHub,
+    mentoradas,
+    carteira,
+    semDono,
+    cadastros,
+    coresDeCiclo,
+  ] = await Promise.all([
     supabaseAdmin().from('tutoras').select('*').order('nome').returns<Tutora[]>(),
     supabaseAdmin()
       .from('mentoradas_acesso')
@@ -59,6 +69,9 @@ export default async function AdminPage({
       (l) => l,
       () => null,
     ),
+    // A etiqueta do ciclo com a cor que ele tem no controle, a mesma da lista
+    // de sessões.
+    coresDosCiclos().catch(() => ({}) as Record<string, string>),
   ]);
 
   const doTime: Pessoa[] = (tutoras ?? []).map((t) => ({
@@ -140,6 +153,7 @@ export default async function AdminPage({
           cadastroId: c.id,
           area: c.areaId ? estadoDaArea(c.areaId) : 'sem-area',
           ciclo: c.ciclo,
+          corCiclo: c.ciclo ? (coresDeCiclo[c.ciclo] ?? 'default') : undefined,
           status: c.status,
           programa,
           aLiberar: !acesso,
