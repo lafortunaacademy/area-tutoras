@@ -114,6 +114,7 @@ export default async function AdminPage() {
         email: c.email,
         ativa: acesso?.ativa ?? false,
         mentoradaId: areaId,
+        cadastroId: c.id,
         area: estadoDaArea(areaId),
         ciclo: cicloDe(areaId),
         aLiberar: !acesso,
@@ -140,22 +141,22 @@ export default async function AdminPage() {
         <Cabecalho sessao={sessao} area="admin" />
       </div>
 
-      {/* A largura toda da tela: são listas de uma linha por pessoa, com
-          nome, e-mail, ciclo e os botões no fim. Apertadas numa coluna de
-          meio monitor, nome e e-mail brigavam com os botões e a linha
-          quebrava; soltas, cada coisa fica no seu lugar e a lista das
-          clientes cabe de uma vez. */}
-      <div className="w-full px-6 py-10">
-        <h1 className="display text-3xl italic">Olá, {sessao.real.nome.split(' ')[0]}.</h1>
+      {/* A tela toda, de ponta a ponta. São tabelas de gente: nome, e-mail,
+          o que a pessoa é, se entra. Espremidas numa coluna de meio monitor
+          as colunas brigavam entre si; de borda a borda, cada uma tem o seu
+          lugar e as trinta e oito clientes se leem de uma vez. Os títulos
+          continuam com margem, que é o que dá o respiro da página. */}
+      <div className="w-full py-10">
+        <h1 className="display px-6 text-3xl italic">Olá, {sessao.real.nome.split(' ')[0]}.</h1>
 
         <section className="mt-8">
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-medium">
+          <h2 className="mb-4 flex items-center gap-2 px-6 text-lg font-medium">
             <Users aria-hidden size={18} className="text-marca" />
             Acessos
           </h2>
 
-          <div className="space-y-5">
-            <div className="overflow-hidden rounded-xl border border-borda bg-superficie">
+          <div className="space-y-8">
+            <div className="border-y border-borda bg-superficie">
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-borda px-5 py-3">
                 <h3 className="text-sm font-medium">Time interno</h3>
                 <p className="text-xs text-texto-suave">
@@ -166,7 +167,7 @@ export default async function AdminPage() {
               <NovoAcesso tipo="tutora" pessoas={doHub.map((t) => ({ id: t.id, nome: t.nome }))} />
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-borda bg-superficie">
+            <div className="border-y border-borda bg-superficie">
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-borda px-5 py-3">
                 <h3 className="text-sm font-medium">Clientes</h3>
                 <p className="text-xs text-texto-suave">
@@ -199,7 +200,7 @@ export default async function AdminPage() {
           </div>
         </section>
 
-        <section className="mt-12">
+        <section className="mt-12 px-6">
           <h2 className="flex items-center gap-2 text-lg font-medium">
             <MapPinned aria-hidden size={18} className="text-marca" />
             Mapas sem dona

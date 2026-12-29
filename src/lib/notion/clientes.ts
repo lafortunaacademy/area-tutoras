@@ -1,6 +1,6 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { queryDatabase } from './client';
+import { queryDatabase, updatePage } from './client';
 import { resolverDatabaseId } from './resolver';
 import { CRM } from './config';
 import { mentoradasDoModeloNovo } from './modelo';
@@ -53,6 +53,18 @@ export async function cadastrosDasClientes(): Promise<Cadastro[]> {
     email: texto(p, CRM.email).trim().toLowerCase(),
     areaId: relationIds(p, CRM.areaDeMembros).map(normalizarId)[0] ?? null,
   }));
+}
+
+/**
+ * Corrige o e-mail de um cadastro, lá no controle.
+ *
+ * O cadastro é a origem: é dele que sai o e-mail que libera o acesso, e é
+ * nele que o erro de digitação precisa sumir. Corrigir só aqui no app seria
+ * criar um segundo e-mail da mesma pessoa, e na próxima leitura o errado
+ * voltaria.
+ */
+export async function trocarEmailDoCadastro(cadastroId: string, email: string): Promise<void> {
+  await updatePage(cadastroId, { [CRM.email]: { email } });
 }
 
 /**

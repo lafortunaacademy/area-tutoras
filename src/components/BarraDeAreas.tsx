@@ -151,7 +151,11 @@ export function BarraDeAreas({
   };
 
   const lista = (
-    <div className="mt-1 flex flex-col">
+    // Ocupa o que sobrar da barra e rola ali dentro. Antes a lista parava num
+    // pedaço fixo da tela e deixava um palmo de barra vazio embaixo: numa
+    // carteira de trinta mentoradas, rolar uma janelinha de dez com a barra
+    // meio vazia é trabalho inventado.
+    <div className="mt-1 flex min-h-0 flex-1 flex-col">
       {inicioHref ? (
         <Link
           href={inicioHref}
@@ -179,7 +183,7 @@ export function BarraDeAreas({
         />
       </label>
 
-      <ul className="max-h-[45vh] space-y-0.5 overflow-y-auto pr-1">
+      <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
         {visiveis.map((m) => {
           const aqui = caminho.startsWith(`${base}/${m.id}`);
           return (
@@ -210,7 +214,12 @@ export function BarraDeAreas({
     const Icone = ICONES[a.icone];
     // Quem tem lista mostra a busca; quem não tem (a própria mentorada) mostra
     // direto as partes da área dela.
-    if (a.semRotulo) return <div key={a.base}>{lista}</div>;
+    if (a.semRotulo)
+      return (
+        <div key={a.base} className="flex min-h-0 flex-1 flex-col">
+          {lista}
+        </div>
+      );
 
     const comLista = a.comLista && mentoradas.length > 0;
     const soPartes = a.comLista && mentoradas.length === 0;
@@ -295,7 +304,7 @@ export function BarraDeAreas({
     // A busca e a lista moram embaixo de "Mentoradas", recuadas: são o que há
     // dentro dele, não outro item do menu.
     return (
-      <div key={a.base} className="flex flex-col">
+      <div key={a.base} className="flex min-h-0 flex-1 flex-col">
         {link}
         {lista}
       </div>
@@ -329,7 +338,10 @@ export function BarraDeAreas({
         ) : null}
 
         {!comAreas && secoes.length > 0 ? (
-          <div className="flex flex-col gap-1">{secoes.map((sec) => item(sec))}</div>
+          // `min-h-0 flex-1` daqui até a lista: é essa corrente que faz ela
+          // ocupar o que sobra da barra e rolar ali dentro, em vez de
+          // empurrar o rodapé para fora da tela.
+          <div className="flex min-h-0 flex-1 flex-col gap-1">{secoes.map((sec) => item(sec))}</div>
         ) : null}
         {/* Quem está logada, o tema e a saída: tudo o que era do cabeçalho
             mora aqui, no pé da barra. */}

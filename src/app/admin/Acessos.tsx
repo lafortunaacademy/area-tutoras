@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Eye, Loader2, Plus, X } from 'lucide-react';
+import { Camera, Check, Eye, Loader2, Plus, X } from 'lucide-react';
 import {
   alternarAcesso,
   alternarTipo,
@@ -11,6 +11,7 @@ import {
   removerAcesso,
   removerDoTime,
   removerFoto,
+  salvarDaPessoa,
   salvarFoto,
   verComo,
   verComoMentorada,
@@ -59,6 +60,8 @@ export type Pessoa = {
   foto?: string | null;
   /** Clientes: a página dela no Notion, para abrir a área como ela vê. */
   mentoradaId?: string;
+  /** Clientes: a linha dela no CRM, que é onde o e-mail de verdade mora. */
+  cadastroId?: string;
   /** Em que pé está a área dela, e por isso se dá para abri-la. */
   area?: EstadoDaArea;
   euMesma?: boolean;
@@ -209,7 +212,17 @@ function Interruptor({ tabela, pessoa }: { tabela: 'tutoras' | 'mentoradas_acess
   );
 }
 
-/** Uma lista de quem entra no app, com o interruptor de cada pessoa. */
+/**
+ * Uma lista de quem entra no app, em colunas.
+ *
+ * Era uma linha solta por pessoa, com tudo empurrado para a direita. Na tela
+ * inteira isso vira um vão de um palmo entre o nome e o botão dele, e o olho
+ * perde a linha no meio do caminho. Em colunas cada coisa tem o seu lugar, e
+ * a lista inteira se lê de cima para baixo: nome, e-mail, o que a pessoa é,
+ * se entra, e o que dá para fazer com ela.
+ *
+ * Nome e e-mail se editam na própria célula, com um clique.
+ */
 export function ListaDeAcessos({
   tabela,
   pessoas,
@@ -223,98 +236,216 @@ export function ListaDeAcessos({
   /** No time interno, o atalho para abrir a área como aquela tutora. */
   comVerComo?: boolean;
 }) {
+  const doTime = tabela === 'tutoras';
+
   if (pessoas.length === 0) {
     return <p className="px-5 py-6 text-center text-sm text-texto-suave">Ninguém liberado ainda.</p>;
   }
 
   return (
-    <ul className="divide-y divide-borda/60">
-      {pessoas.map((p) => (
-        <li
-          key={p.id}
-          className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-borda/20"
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-borda text-left text-[12px] text-texto-suave">
+            <th className="px-5 py-2 font-normal">Nome</th>
+            <th className="px-3 py-2 font-normal">E-mail</th>
+            {doTime ? (
+              <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Tipo de acesso</th>
+            ) : (
+              <>
+                <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Ciclo</th>
+                <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Área</th>
+              </>
+            )}
+            <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Acesso</th>
+            <th className="w-px px-3 py-2 font-normal" />
+            {removivel ? <th className="w-px px-3 py-2 font-normal" /> : null}
+          </tr>
+        </thead>
+
+        <tbody className="divide-y divide-borda/60">
+          {pessoas.map((p) => (
+            <tr key={p.id} className="transition-colors hover:bg-borda/20">
+              <td className="px-5 py-2">
+                <div className="flex items-center gap-3">
+                  {doTime ? <FotoDoTime pessoa={p} /> : null}
+                  <Campo key={`nome-${p.nome}`} tabela={tabela} pessoa={p} campo="nome" />
+                </div>
+              </td>
+
+              <td className="px-3 py-2">
+                <Campo key={`email-${p.email}`} tabela={tabela} pessoa={p} campo="email" />
+              </td>
+
+              {doTime ? (
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <TipoDeAcesso pessoa={p} />
+                </td>
+              ) : (
+                <>
+                  <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave">
+                    {p.ciclo ?? (
+                      <span title="Nenhuma sessão com ciclo preenchido no controle.">sem ciclo</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave italic">
+                    {p.area && p.area !== 'pronta' ? (
+                      <span title={PORQUE_NAO[p.area].dica}>{PORQUE_NAO[p.area].texto}</span>
+                    ) : null}
+                  </td>
+                </>
+              )}
+
+              <td className="px-3 py-2 whitespace-nowrap">
+                {p.aLiberar ? (
+                  <Liberar pessoa={p} />
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[12px] ${p.ativa ? 'text-ok' : 'text-texto-suave'}`}>
+                      {p.ativa ? 'com acesso' : 'sem acesso'}
+                    </span>
+                    <Interruptor tabela={tabela} pessoa={p} />
+                  </div>
+                )}
+              </td>
+
+              <td className="px-3 py-2 whitespace-nowrap">
+                {!doTime && p.mentoradaId && p.area === 'pronta' ? (
+                  <form action={verComoMentorada}>
+                    <input type="hidden" name="mentoradaId" value={p.mentoradaId} />
+                    <BotaoVerComo />
+                  </form>
+                ) : null}
+
+                {/* "Ver como" é para tutora: quem administra já enxerga tudo, e
+                    o recorte de tutora dela viria vazio. */}
+                {comVerComo && !p.euMesma && !p.admin ? (
+                  <form action={verComo}>
+                    <input type="hidden" name="tutoraId" value={p.id} />
+                    <BotaoVerComo />
+                  </form>
+                ) : null}
+              </td>
+
+              {removivel ? (
+                <td className="px-3 py-2">
+                  {p.euMesma || p.aLiberar ? null : (
+                    <form action={doTime ? removerDoTime : removerAcesso}>
+                      <input type="hidden" name="id" value={p.id} />
+                      <button
+                        type="submit"
+                        aria-label={`Apagar o acesso de ${p.email}`}
+                        title="Apagar da lista"
+                        className="rounded-lg p-1.5 text-texto-suave transition hover:text-parado"
+                      >
+                        <X aria-hidden size={14} />
+                      </button>
+                    </form>
+                  )}
+                </td>
+              ) : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function BotaoVerComo() {
+  return (
+    <button
+      type="submit"
+      title="Abrir a área como ela vê"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-borda px-2.5 py-1 text-[12px] text-texto-suave transition hover:border-marca hover:text-marca"
+    >
+      <Eye aria-hidden size={13} />
+      <span className="hidden sm:inline">Ver como</span>
+    </button>
+  );
+}
+
+/**
+ * O nome e o e-mail, editáveis onde estão.
+ *
+ * Um clique no texto abre o campo; Enter salva, Esc desiste. A correção vai
+ * para a origem — o título da página no controle, o e-mail do cadastro —, e
+ * não só para a cópia que o app guarda.
+ */
+function Campo({
+  tabela,
+  pessoa,
+  campo,
+}: {
+  tabela: 'tutoras' | 'mentoradas_acesso';
+  pessoa: Pessoa;
+  campo: 'nome' | 'email';
+}) {
+  const valor = campo === 'nome' ? pessoa.nome : pessoa.email;
+  const [editando, setEditando] = useState(false);
+  const [estado, acao, enviando] = useActionState(salvarDaPessoa, inicial);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (estado.ok) router.refresh();
+  }, [estado.ok, router]);
+
+  // Salvou, fecha. Quem reabre é a própria lista: o valor novo chega do
+  // servidor e troca a `key` desta célula, que volta do zero.
+  if (!editando || estado.ok) {
+    return (
+      <span className="flex items-baseline gap-2">
+        <button
+          type="button"
+          onClick={() => setEditando(true)}
+          title={`Editar ${campo === 'nome' ? 'o nome' : 'o e-mail'} de ${pessoa.nome}`}
+          className={`-mx-1 rounded px-1 text-left transition hover:bg-borda/50 ${
+            campo === 'nome' ? 'font-medium' : 'text-xs break-all text-texto-suave'
+          }`}
         >
-          {tabela === 'tutoras' ? <FotoDoTime pessoa={p} /> : null}
+          {valor || <span className="italic">sem {campo === 'nome' ? 'nome' : 'e-mail'}</span>}
+        </button>
+        {estado.erro ? <span className="text-[11px] text-parado">{estado.erro}</span> : null}
+      </span>
+    );
+  }
 
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">{p.nome}</p>
-            <p className="text-xs break-all text-texto-suave">{p.email}</p>
-          </div>
-
-          {tabela === 'tutoras' ? <TipoDeAcesso pessoa={p} /> : null}
-
-          {tabela === 'mentoradas_acesso' && p.area && p.area !== 'pronta' ? (
-            <span className="shrink-0 text-[12px] text-texto-suave italic" title={PORQUE_NAO[p.area].dica}>
-              {PORQUE_NAO[p.area].texto}
-            </span>
-          ) : null}
-
-          {tabela === 'mentoradas_acesso' && p.mentoradaId && p.area === 'pronta' ? (
-            <form action={verComoMentorada}>
-              <input type="hidden" name="mentoradaId" value={p.mentoradaId} />
-              <button
-                type="submit"
-                title="Abrir a área como ela vê"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-borda px-2.5 py-1 text-[12px] text-texto-suave transition hover:border-marca hover:text-marca"
-              >
-                <Eye aria-hidden size={13} />
-                <span className="hidden sm:inline">Ver como</span>
-              </button>
-            </form>
-          ) : null}
-
-          {/* "Ver como" é para tutora: quem administra já enxerga tudo, e o
-              recorte de tutora dela viria vazio. */}
-          {comVerComo && !p.euMesma && !p.admin ? (
-            <form action={verComo}>
-              <input type="hidden" name="tutoraId" value={p.id} />
-              <button
-                type="submit"
-                title="Abrir a área como ela vê"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-borda px-2.5 py-1 text-[12px] text-texto-suave transition hover:border-marca hover:text-marca"
-              >
-                <Eye aria-hidden size={13} />
-                <span className="hidden sm:inline">Ver como</span>
-              </button>
-            </form>
-          ) : null}
-
-          {tabela === 'mentoradas_acesso' && p.ciclo !== undefined ? (
-            <span
-              className="shrink-0 text-[12px] whitespace-nowrap text-texto-suave"
-              title={p.ciclo ? `Ciclo em andamento no controle.` : 'Nenhuma sessão com ciclo preenchido no controle.'}
-            >
-              {p.ciclo ?? 'sem ciclo'}
-            </span>
-          ) : null}
-
-          {p.aLiberar ? (
-            <Liberar pessoa={p} />
-          ) : (
-            <>
-              <span className={`hidden text-[12px] sm:inline ${p.ativa ? 'text-ok' : 'text-texto-suave'}`}>
-                {p.ativa ? 'com acesso' : 'sem acesso'}
-              </span>
-              <Interruptor tabela={tabela} pessoa={p} />
-            </>
-          )}
-
-          {removivel && !p.euMesma && !p.aLiberar ? (
-            <form action={tabela === 'tutoras' ? removerDoTime : removerAcesso}>
-              <input type="hidden" name="id" value={p.id} />
-              <button
-                type="submit"
-                aria-label={`Apagar o acesso de ${p.email}`}
-                title="Apagar da lista"
-                className="rounded-lg p-1.5 text-texto-suave transition hover:text-parado"
-              >
-                <X aria-hidden size={14} />
-              </button>
-            </form>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+  return (
+    <form action={acao} className="flex items-center gap-1.5">
+      <input type="hidden" name="tabela" value={tabela} />
+      <input type="hidden" name="campo" value={campo} />
+      <input type="hidden" name="id" value={pessoa.id} />
+      <input type="hidden" name="mentoradaId" value={pessoa.mentoradaId ?? ''} />
+      <input type="hidden" name="cadastroId" value={pessoa.cadastroId ?? ''} />
+      <input type="hidden" name="temLinha" value={pessoa.aLiberar ? 'nao' : 'sim'} />
+      <input
+        name="valor"
+        type={campo === 'email' ? 'email' : 'text'}
+        defaultValue={valor}
+        autoFocus
+        aria-label={`${campo === 'nome' ? 'Nome' : 'E-mail'} de ${pessoa.nome}`}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') setEditando(false);
+        }}
+        className="w-full min-w-44 rounded-lg border border-marca bg-superficie px-2 py-1 text-sm outline-none"
+      />
+      <button
+        type="submit"
+        disabled={enviando}
+        title="Salvar"
+        className="rounded-lg p-1 text-texto-suave transition hover:text-marca disabled:opacity-40"
+      >
+        {enviando ? <Loader2 aria-hidden size={14} className="animate-spin" /> : <Check aria-hidden size={14} />}
+      </button>
+      <button
+        type="button"
+        onClick={() => setEditando(false)}
+        title="Deixar como estava"
+        className="rounded-lg p-1 text-texto-suave transition hover:text-parado"
+      >
+        <X aria-hidden size={14} />
+      </button>
+    </form>
   );
 }
 

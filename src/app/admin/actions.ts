@@ -11,6 +11,8 @@ import { tutorasDoHub } from '@/lib/notion/hub';
 import { enviarEmail, envioConfigurado } from '@/lib/email';
 import { emailDeBoasVindas } from '@/lib/emailDeBoasVindas';
 import type { Porta } from '@/lib/portas';
+import { renomearCliente } from '@/lib/notion/perfilDaCliente';
+import { trocarEmailDoCadastro } from '@/lib/notion/clientes';
 
 /**
  * Liga o preview de uma tutora.
@@ -108,6 +110,103 @@ export async function removerAcesso(form: FormData) {
   if (!id) return;
   await supabaseAdmin().from('mentoradas_acesso').delete().eq('id', id);
   revalidatePath('/admin');
+}
+
+/**
+ * Corrige o nome ou o e-mail de alguém sem sair da lista.
+ *
+ * Os dois vêm de fora: o nome da cliente é o título da página dela no
+ * controle, e o e-mail é o do cadastro no CRM. Corrigir só a cópia daqui
+ * criaria dois nomes e dois e-mails da mesma pessoa, e na leitura seguinte o
+ * errado voltaria. Então a correção vai para a origem, e de quebra para a
+ * linha de acesso, que é o que o login consulta.
+ *
+ * Trocar o e-mail de quem já entra troca o login: o endereço antigo deixa de
+ * abrir a área, e o novo ganha um login na hora, para o link chegar.
+ */
+export async function salvarDaPessoa(_anterior: EstadoAcesso, form: FormData): Promise<EstadoAcesso> {
+  await exigirAdmin();
+  const tabela = String(form.get('tabela') ?? '');
+  const campo = String(form.get('campo') ?? '');
+  const valor = String(form.get('valor') ?? '').trim();
+  const id = String(form.get('id') ?? '');
+  const mentoradaId = normalizarId(String(form.get('mentoradaId') ?? ''));
+  const cadastroId = normalizarId(String(form.get('cadastroId') ?? ''));
+  // Cliente do cadastro que ainda não foi liberada não tem linha de acesso: o
+  // `id` dela é o da página no controle, e não serve para o banco.
+  const temLinha = String(form.get('temLinha') ?? '') === 'sim';
+  const doTime = tabela === 'tutoras';
+
+  if (tabela !== 'tutoras' && tabela !== 'mentoradas_acesso') return { erro: 'Lista desconhecida.' };
+  if (campo !== 'nome' && campo !== 'email') return { erro: 'Campo desconhecido.' };
+
+  const db = supabaseAdmin();
+
+  if (campo === 'nome') {
+    if (valor.length < 2) return { erro: 'Nome muito curto.' };
+    if (valor.length > 120) return { erro: 'Nome muito longo.' };
+
+    if (doTime) {
+      if (!id) return { erro: 'Não achei essa pessoa.' };
+      const { error } = await db.from('tutoras').update({ nome: valor }).eq('id', id);
+      if (error) return { erro: 'Não foi possível salvar agora.' };
+    } else {
+      if (mentoradaId) {
+        const falhou = await renomearCliente(mentoradaId, valor).then(
+          () => false,
+          () => true,
+        );
+        if (falhou) return { erro: 'O controle não aceitou o nome agora.' };
+      }
+      if (temLinha && id) await db.from('mentoradas_acesso').update({ nome: valor }).eq('id', id);
+    }
+
+    revalidatePath('/admin');
+    return { ok: 'Nome trocado.' };
+  }
+
+  const email = valor.toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { erro: 'Digite um e-mail válido.' };
+
+  // Um endereço não pode servir a duas pessoas: é por ele que o login
+  // descobre de quem é a área.
+  const { data: jaTutora } = await db.from('tutoras').select('id').eq('email', email).maybeSingle();
+  if (jaTutora && !(doTime && jaTutora.id === id)) return { erro: 'Esse e-mail já é de alguém do time.' };
+  const { data: jaCliente } = await db
+    .from('mentoradas_acesso')
+    .select('id')
+    .eq('email', email)
+    .maybeSingle();
+  if (jaCliente && !(!doTime && jaCliente.id === id)) return { erro: 'Esse e-mail já é de outra cliente.' };
+
+  if (doTime) {
+    if (!id) return { erro: 'Não achei essa pessoa.' };
+    const { error } = await db.from('tutoras').update({ email }).eq('id', id);
+    if (error) return { erro: 'Não foi possível salvar agora.' };
+  } else {
+    if (cadastroId) {
+      const falhou = await trocarEmailDoCadastro(cadastroId, email).then(
+        () => false,
+        () => true,
+      );
+      if (falhou) return { erro: 'O controle não aceitou o e-mail agora.' };
+    }
+    if (temLinha && id) {
+      const { error } = await db.from('mentoradas_acesso').update({ email }).eq('id', id);
+      if (error) return { erro: 'Não foi possível salvar agora.' };
+    }
+  }
+
+  // Quem já entrava precisa continuar entrando, agora pelo endereço novo.
+  if (temLinha || doTime) {
+    const { error } = await db.auth.admin.createUser({ email, email_confirm: true });
+    if (error && !/already|exists|registered/i.test(error.message)) {
+      return { erro: 'Salvei o e-mail, mas o login novo não foi criado.' };
+    }
+  }
+
+  revalidatePath('/admin');
+  return { ok: 'E-mail trocado.' };
 }
 
 /**
