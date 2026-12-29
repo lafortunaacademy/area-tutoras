@@ -1,8 +1,8 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { queryDatabase, updatePage } from './client';
+import { getDatabase, queryDatabase, updatePage } from './client';
 import { resolverDatabaseId } from './resolver';
-import { CRM } from './config';
+import { CRM, ordenarCiclos } from './config';
 import { mentoradasDoModeloNovo } from './modelo';
 import { normalizarId } from './carteira';
 import { relationIds, texto, titulo } from './props';
@@ -41,19 +41,64 @@ export type Cadastro = {
   email: string;
   /** Página da área de membros dela; vazio quando o cadastro ainda não foi ligado. */
   areaId: string | null;
+  /** Como está no CRM: Em andamento, Onboarding, Finalizada… */
+  status: string;
+  /**
+   * O ciclo de agora.
+   *
+   * No cadastro ficam todos os ciclos por que ela passou, sem ordem; o de
+   * agora é o de maior número. Vem daqui, e não das sessões: a relação está
+   * preenchida em todas as clientes com área, e o campo Ciclo das sessões,
+   * em seis.
+   */
+  ciclo: string | null;
 };
 
 export async function cadastrosDasClientes(): Promise<Cadastro[]> {
   const dbId = await resolverDatabaseId('crm');
-  const linhas = await queryDatabase(dbId, { limite: 500 });
+  const [linhas, ciclos] = await Promise.all([
+    queryDatabase(dbId, { limite: 500 }),
+    nomesDosCiclos().catch(() => ({}) as Record<string, string>),
+  ]);
 
-  return linhas.map((p) => ({
-    id: p.id,
-    nome: texto(p, CRM.nome) || titulo(p),
-    email: texto(p, CRM.email).trim().toLowerCase(),
-    areaId: relationIds(p, CRM.areaDeMembros).map(normalizarId)[0] ?? null,
-  }));
+  return linhas.map((p) => {
+    const dela = relationIds(p, CRM.ciclos)
+      .map((id) => ciclos[normalizarId(id)])
+      .filter((n): n is string => Boolean(n));
+
+    return {
+      id: p.id,
+      nome: texto(p, CRM.nome) || titulo(p),
+      email: texto(p, CRM.email).trim().toLowerCase(),
+      areaId: relationIds(p, CRM.areaDeMembros).map(normalizarId)[0] ?? null,
+      status: texto(p, CRM.status),
+      ciclo: ordenarCiclos(dela)[0] ?? null,
+    };
+  });
 }
+
+/**
+ * Os ciclos pelo nome, por id. Uma leitura só.
+ *
+ * A base dos ciclos sai do próprio esquema do CRM, pela coluna que aponta
+ * para ela: ninguém precisa guardar mais um id em lugar nenhum.
+ */
+const nomesDosCiclos = guardado(
+  'ciclos-das-clientes',
+  async (): Promise<Record<string, string>> => {
+    const crm = await resolverDatabaseId('crm');
+    const esquema = await getDatabase(crm);
+    const coluna = esquema.properties?.[CRM.ciclos] as { relation?: { database_id?: string } } | undefined;
+    const dbId = coluna?.relation?.database_id;
+    if (!dbId) return {};
+
+    const linhas = await queryDatabase(dbId, { limite: 300 });
+    const porId: Record<string, string> = {};
+    for (const p of linhas) porId[normalizarId(p.id)] = titulo(p);
+    return porId;
+  },
+  CATALOGO,
+);
 
 /**
  * Corrige o e-mail de um cadastro, lá no controle.

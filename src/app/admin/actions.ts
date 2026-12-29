@@ -11,7 +11,6 @@ import { tutorasDoHub } from '@/lib/notion/hub';
 import { enviarEmail, envioConfigurado } from '@/lib/email';
 import { emailDeBoasVindas } from '@/lib/emailDeBoasVindas';
 import type { Porta } from '@/lib/portas';
-import { renomearCliente } from '@/lib/notion/perfilDaCliente';
 import { trocarEmailDoCadastro } from '@/lib/notion/clientes';
 
 /**
@@ -113,24 +112,21 @@ export async function removerAcesso(form: FormData) {
 }
 
 /**
- * Corrige o nome ou o e-mail de alguém sem sair da lista.
+ * Corrige o e-mail de alguém sem sair da lista.
  *
- * Os dois vêm de fora: o nome da cliente é o título da página dela no
- * controle, e o e-mail é o do cadastro no CRM. Corrigir só a cópia daqui
- * criaria dois nomes e dois e-mails da mesma pessoa, e na leitura seguinte o
- * errado voltaria. Então a correção vai para a origem, e de quebra para a
- * linha de acesso, que é o que o login consulta.
+ * Só o e-mail. O nome é o título da página dela no controle, e é lá que se
+ * troca: ter dois lugares para escrever o mesmo nome é como se criam dois
+ * nomes da mesma pessoa.
  *
- * Trocar o e-mail de quem já entra troca o login: o endereço antigo deixa de
- * abrir a área, e o novo ganha um login na hora, para o link chegar.
+ * O e-mail é diferente. Ele mora no cadastro do CRM, e é ele que o login
+ * consulta — então a correção vai para o cadastro e para a linha de acesso de
+ * uma vez. Trocar o e-mail de quem já entra troca o login: o endereço antigo
+ * deixa de abrir a área, e o novo ganha um login na hora, para o link chegar.
  */
-export async function salvarDaPessoa(_anterior: EstadoAcesso, form: FormData): Promise<EstadoAcesso> {
+export async function trocarEmail(_anterior: EstadoAcesso, form: FormData): Promise<EstadoAcesso> {
   await exigirAdmin();
   const tabela = String(form.get('tabela') ?? '');
-  const campo = String(form.get('campo') ?? '');
-  const valor = String(form.get('valor') ?? '').trim();
   const id = String(form.get('id') ?? '');
-  const mentoradaId = normalizarId(String(form.get('mentoradaId') ?? ''));
   const cadastroId = normalizarId(String(form.get('cadastroId') ?? ''));
   // Cliente do cadastro que ainda não foi liberada não tem linha de acesso: o
   // `id` dela é o da página no controle, e não serve para o banco.
@@ -138,35 +134,11 @@ export async function salvarDaPessoa(_anterior: EstadoAcesso, form: FormData): P
   const doTime = tabela === 'tutoras';
 
   if (tabela !== 'tutoras' && tabela !== 'mentoradas_acesso') return { erro: 'Lista desconhecida.' };
-  if (campo !== 'nome' && campo !== 'email') return { erro: 'Campo desconhecido.' };
+
+  const email = String(form.get('valor') ?? '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { erro: 'Digite um e-mail válido.' };
 
   const db = supabaseAdmin();
-
-  if (campo === 'nome') {
-    if (valor.length < 2) return { erro: 'Nome muito curto.' };
-    if (valor.length > 120) return { erro: 'Nome muito longo.' };
-
-    if (doTime) {
-      if (!id) return { erro: 'Não achei essa pessoa.' };
-      const { error } = await db.from('tutoras').update({ nome: valor }).eq('id', id);
-      if (error) return { erro: 'Não foi possível salvar agora.' };
-    } else {
-      if (mentoradaId) {
-        const falhou = await renomearCliente(mentoradaId, valor).then(
-          () => false,
-          () => true,
-        );
-        if (falhou) return { erro: 'O controle não aceitou o nome agora.' };
-      }
-      if (temLinha && id) await db.from('mentoradas_acesso').update({ nome: valor }).eq('id', id);
-    }
-
-    revalidatePath('/admin');
-    return { ok: 'Nome trocado.' };
-  }
-
-  const email = valor.toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { erro: 'Digite um e-mail válido.' };
 
   // Um endereço não pode servir a duas pessoas: é por ele que o login
   // descobre de quem é a área.

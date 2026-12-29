@@ -22,6 +22,20 @@
  */
 export type Produto = 'partner-hub' | 'partner-advisor' | 'ppfd' | 'consultoria' | 'outro';
 
+/**
+ * O nome do programa, como a casa o chama.
+ *
+ * Sem a edição e sem o ano: na lista de clientes o que interessa é qual
+ * programa, não se é a turma de 2026 ou a de 2027.
+ */
+export const NOME_DO_PROGRAMA: Record<Produto, string> = {
+  'partner-hub': 'My Partner HUB',
+  'partner-advisor': 'My Partner Advisor',
+  ppfd: 'Pronta Para Fazer Dinheiro',
+  consultoria: 'Consultoria',
+  outro: '',
+};
+
 export function produtoDaCliente(nome: string): Produto {
   const texto = (nome ?? '').toLowerCase();
 

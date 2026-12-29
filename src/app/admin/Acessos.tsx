@@ -11,8 +11,8 @@ import {
   removerAcesso,
   removerDoTime,
   removerFoto,
-  salvarDaPessoa,
   salvarFoto,
+  trocarEmail,
   verComo,
   verComoMentorada,
   type EstadoAcesso,
@@ -29,8 +29,10 @@ const inicial: EstadoAcesso = {};
  * - `sem-pagina`: o acesso ficou aqui e a página saiu do Notion.
  * - `desconhecido`: o controle não respondeu. Na dúvida não se oferece o
  *   botão: oferecer e cair num 404 é pior do que não oferecer.
+ * - `sem-area`: o cadastro existe no CRM e ainda não foi ligado a nenhuma
+ *   área. É o caso de quem acabou de fechar contrato.
  */
-export type EstadoDaArea = 'pronta' | 'area-antiga' | 'sem-pagina' | 'desconhecido';
+export type EstadoDaArea = 'pronta' | 'area-antiga' | 'sem-pagina' | 'desconhecido' | 'sem-area';
 
 const PORQUE_NAO: Record<Exclude<EstadoDaArea, 'pronta'>, { texto: string; dica: string }> = {
   'area-antiga': {
@@ -44,6 +46,10 @@ const PORQUE_NAO: Record<Exclude<EstadoDaArea, 'pronta'>, { texto: string; dica:
   desconhecido: {
     texto: 'não deu para conferir',
     dica: 'O controle não respondeu agora. Recarregue a página em instantes.',
+  },
+  'sem-area': {
+    texto: 'sem área no controle',
+    dica: 'O cadastro dela ainda não foi ligado a uma área de membros. Ligue a área na linha dela no CRM e o acesso passa a poder ser liberado.',
   },
 };
 
@@ -65,11 +71,15 @@ export type Pessoa = {
   /** Em que pé está a área dela, e por isso se dá para abri-la. */
   area?: EstadoDaArea;
   euMesma?: boolean;
+  /** Clientes: como ela está no CRM — Em andamento, Onboarding, Finalizada… */
+  status?: string;
+  /** Clientes: o programa que ela comprou, sem a edição nem o ano. */
+  programa?: string;
   /**
-   * Clientes: o ciclo que ela está vivendo, como está no controle.
+   * Clientes: o ciclo que ela está vivendo.
    *
-   * `null` é cliente sem sessão lançada, ou com as sessões lá e o Ciclo em
-   * branco — duas coisas que a tela precisa dizer, e não esconder.
+   * Sai dos ciclos ligados a ela no cadastro — o de maior número. `null` é
+   * cadastro sem ciclo nenhum ligado, que a tela diz em vez de esconder.
    */
   ciclo?: string | null;
   /**
@@ -221,7 +231,9 @@ function Interruptor({ tabela, pessoa }: { tabela: 'tutoras' | 'mentoradas_acess
  * a lista inteira se lê de cima para baixo: nome, e-mail, o que a pessoa é,
  * se entra, e o que dá para fazer com ela.
  *
- * Nome e e-mail se editam na própria célula, com um clique.
+ * O e-mail se edita na própria célula, com um clique. O nome não: ele é o
+ * título da página dela no controle, e um nome que se escreve em dois lugares
+ * vira dois nomes da mesma pessoa.
  */
 export function ListaDeAcessos({
   tabela,
@@ -253,8 +265,9 @@ export function ListaDeAcessos({
               <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Tipo de acesso</th>
             ) : (
               <>
+                <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Status</th>
+                <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Programa</th>
                 <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Ciclo</th>
-                <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Área</th>
               </>
             )}
             <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Acesso</th>
@@ -269,12 +282,12 @@ export function ListaDeAcessos({
               <td className="px-5 py-2">
                 <div className="flex items-center gap-3">
                   {doTime ? <FotoDoTime pessoa={p} /> : null}
-                  <Campo key={`nome-${p.nome}`} tabela={tabela} pessoa={p} campo="nome" />
+                  <span className="font-medium">{p.nome}</span>
                 </div>
               </td>
 
               <td className="px-3 py-2">
-                <Campo key={`email-${p.email}`} tabela={tabela} pessoa={p} campo="email" />
+                <EmailEditavel key={p.email} tabela={tabela} pessoa={p} />
               </td>
 
               {doTime ? (
@@ -284,20 +297,26 @@ export function ListaDeAcessos({
               ) : (
                 <>
                   <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave">
-                    {p.ciclo ?? (
-                      <span title="Nenhuma sessão com ciclo preenchido no controle.">sem ciclo</span>
-                    )}
+                    {p.status || '—'}
                   </td>
-                  <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave italic">
-                    {p.area && p.area !== 'pronta' ? (
-                      <span title={PORQUE_NAO[p.area].dica}>{PORQUE_NAO[p.area].texto}</span>
-                    ) : null}
+                  <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave">
+                    {p.programa || '—'}
+                  </td>
+                  <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave">
+                    {p.ciclo ?? <span title="Nenhum ciclo ligado a ela no cadastro.">—</span>}
                   </td>
                 </>
               )}
 
               <td className="px-3 py-2 whitespace-nowrap">
-                {p.aLiberar ? (
+                {p.aLiberar && p.area !== 'pronta' ? (
+                  <span
+                    className="text-[12px] whitespace-nowrap text-texto-suave italic"
+                    title={p.area ? PORQUE_NAO[p.area].dica : undefined}
+                  >
+                    {p.area ? PORQUE_NAO[p.area].texto : null}
+                  </span>
+                ) : p.aLiberar ? (
                   <Liberar pessoa={p} />
                 ) : (
                   <div className="flex items-center gap-2">
@@ -366,24 +385,21 @@ function BotaoVerComo() {
 }
 
 /**
- * O nome e o e-mail, editáveis onde estão.
+ * O e-mail, editável onde está.
  *
- * Um clique no texto abre o campo; Enter salva, Esc desiste. A correção vai
- * para a origem — o título da página no controle, o e-mail do cadastro —, e
- * não só para a cópia que o app guarda.
+ * Um clique no endereço abre o campo; Enter salva, Esc desiste. A correção
+ * vai para o cadastro no CRM, que é a origem, e não só para a cópia que o app
+ * guarda — senão, na leitura seguinte, o errado voltava.
  */
-function Campo({
+function EmailEditavel({
   tabela,
   pessoa,
-  campo,
 }: {
   tabela: 'tutoras' | 'mentoradas_acesso';
   pessoa: Pessoa;
-  campo: 'nome' | 'email';
 }) {
-  const valor = campo === 'nome' ? pessoa.nome : pessoa.email;
   const [editando, setEditando] = useState(false);
-  const [estado, acao, enviando] = useActionState(salvarDaPessoa, inicial);
+  const [estado, acao, enviando] = useActionState(trocarEmail, inicial);
   const router = useRouter();
 
   useEffect(() => {
@@ -398,12 +414,10 @@ function Campo({
         <button
           type="button"
           onClick={() => setEditando(true)}
-          title={`Editar ${campo === 'nome' ? 'o nome' : 'o e-mail'} de ${pessoa.nome}`}
-          className={`-mx-1 rounded px-1 text-left transition hover:bg-borda/50 ${
-            campo === 'nome' ? 'font-medium' : 'text-xs break-all text-texto-suave'
-          }`}
+          title={`Editar o e-mail de ${pessoa.nome}`}
+          className="-mx-1 rounded px-1 text-left text-xs break-all text-texto-suave transition hover:bg-borda/50"
         >
-          {valor || <span className="italic">sem {campo === 'nome' ? 'nome' : 'e-mail'}</span>}
+          {pessoa.email || <span className="italic">sem e-mail</span>}
         </button>
         {estado.erro ? <span className="text-[11px] text-parado">{estado.erro}</span> : null}
       </span>
@@ -413,17 +427,15 @@ function Campo({
   return (
     <form action={acao} className="flex items-center gap-1.5">
       <input type="hidden" name="tabela" value={tabela} />
-      <input type="hidden" name="campo" value={campo} />
       <input type="hidden" name="id" value={pessoa.id} />
-      <input type="hidden" name="mentoradaId" value={pessoa.mentoradaId ?? ''} />
       <input type="hidden" name="cadastroId" value={pessoa.cadastroId ?? ''} />
       <input type="hidden" name="temLinha" value={pessoa.aLiberar ? 'nao' : 'sim'} />
       <input
         name="valor"
-        type={campo === 'email' ? 'email' : 'text'}
-        defaultValue={valor}
+        type="email"
+        defaultValue={pessoa.email}
         autoFocus
-        aria-label={`${campo === 'nome' ? 'Nome' : 'E-mail'} de ${pessoa.nome}`}
+        aria-label={`E-mail de ${pessoa.nome}`}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setEditando(false);
         }}

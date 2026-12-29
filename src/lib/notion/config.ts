@@ -320,7 +320,21 @@ export const CRM = {
   titulo: 'Name',
   email: 'E-mail',
   areaDeMembros: 'Área de membros',
+  /** Onboarding, Em andamento, Contratada, Em pausa, Finalizada, Desistiu, Desligada. */
+  status: 'Status',
+  /** Todos os ciclos pelos quais ela passou; o de agora é o maior número. */
+  ciclos: 'Ciclos clientes',
 } as const;
+
+/**
+ * Quem ainda é cliente da casa.
+ *
+ * O resto — Finalizada, Desistiu, Desligada — é histórico: continua no
+ * cadastro, mas não aparece quando a lista está filtrada por quem está em
+ * andamento. Onboarding e Contratada entram aqui porque são clientes que
+ * acabaram de chegar: é justamente delas que a área precisa ser montada.
+ */
+export const CRM_ATIVAS: readonly string[] = ['Em andamento', 'Onboarding', 'Contratada', 'Em pausa'];
 
 export const MAPA = {
   titulo: 'Nome',
