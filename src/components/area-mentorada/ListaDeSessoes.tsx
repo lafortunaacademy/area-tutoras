@@ -506,9 +506,9 @@ function ConteudoDaSessao({
   const temGravacao = detalhe.blocos.some(ehGravacao) || Boolean(acharVideo(detalhe.blocos));
 
   /*
-   * Dentro da sessão, arquivo e link aparecem como "Clique para acessar".
-   * O nome do arquivo no controle não diz nada que o título do quadro já não
-   * diga, e o que importa é que ali se clica.
+   * Dentro da sessão, arquivo aparece como "Clique para acessar": o nome do
+   * arquivo no controle não diz nada que o título do quadro já não diga, e o
+   * que importa é que ali se clica. Link guarda o endereço.
    */
   return (
     <ArquivosComRotulo rotulo="Clique para acessar">

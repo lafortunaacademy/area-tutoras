@@ -5,13 +5,14 @@ import { Check, X } from 'lucide-react';
 import type { BlocoSimples } from '@/lib/notion/blocks';
 
 /**
- * O que escrever no lugar do nome de um arquivo ou de um link.
+ * O que escrever no lugar do nome de um arquivo.
  *
  * Dentro de uma sessão, o nome do arquivo no controle é ruído —
  * "Resumo_Encontro_-_Luiza_Sales_21.01.pdf" não diz nada que o título do
  * quadro já não diga, e o que a cliente precisa saber é que ali se clica.
  * Fora da sessão continua valendo o nome: numa lista de materiais, três
- * linhas iguais não se distinguem.
+ * linhas iguais não se distinguem. Link nunca entra nisto: o endereço é o
+ * que diz para onde ele leva.
  */
 const RotuloDeArquivo = createContext<string | null>(null);
 
@@ -204,6 +205,8 @@ function Bloco({
 
     case 'file':
     case 'pdf':
+      return bloco.url ? <Arquivo bloco={bloco} comRotulo /> : null;
+
     case 'bookmark':
     case 'embed':
     case 'link_preview':
@@ -348,9 +351,15 @@ function temConteudo(b: BlocoSimples): boolean {
   return Boolean(b.texto.trim() || b.url) || b.filhos.some(temConteudo);
 }
 
-/** Um arquivo ou link: o nome que vem do controle, ou o rótulo fixo de quem pediu um. */
-function Arquivo({ bloco }: { bloco: BlocoSimples }) {
-  const rotulo = useContext(RotuloDeArquivo);
+/**
+ * Um arquivo ou link.
+ *
+ * O rótulo fixo vale só para arquivo: o nome do arquivo no controle é ruído.
+ * Link guarda o endereço, que é o que diz para onde ele leva.
+ */
+function Arquivo({ bloco, comRotulo = false }: { bloco: BlocoSimples; comRotulo?: boolean }) {
+  const fixo = useContext(RotuloDeArquivo);
+  const rotulo = comRotulo ? fixo : null;
   return (
     <a
       href={bloco.url}
