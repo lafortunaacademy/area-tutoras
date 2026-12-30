@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { exigirSessao } from '@/lib/session';
 import { SEM_MENTORIA, mesSeguinte, emReais, perfilDaTutora, mentoriasDe, porMes, sessoesDaTutora } from '@/lib/notion/tutora';
-import { proximasDaTutora, temUsuarioNoNotion } from '@/lib/notion/tutorias';
+import { panoramaDasTutorias, proximasDaTutora, temUsuarioNoNotion } from '@/lib/notion/tutorias';
 import { hojeEmSaoPaulo } from '@/lib/hoje';
 import { carteiraDaTutora, normalizarId } from '@/lib/notion/carteira';
 import { tutorasDoHub } from '@/lib/notion/hub';
@@ -13,29 +13,30 @@ import { EtiquetaNotion } from '@/components/EtiquetaNotion';
 import { GraficoMeses } from '@/components/GraficoMeses';
 import { ValorSecreto } from '@/components/painel/ValorSecreto';
 import { Retrato } from '@/components/Retrato';
+import { MESES_DO_ANO, ResumoDoTime } from '@/components/painel/ResumoDoTime';
+import { Secao, Vazio } from '@/components/painel/Secao';
 
 export const dynamic = 'force-dynamic';
 
 export default async function InicioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ano?: string; como?: string }>;
+  searchParams: Promise<{ ano?: string }>;
 }) {
   const sessao = await exigirSessao();
-  const { ano: anoPedido, como } = await searchParams;
+  const { ano: anoPedido } = await searchParams;
 
-  // Quem administra abre no resumo do time: "as suas tutorias" não quer dizer
-  // nada para quem não dá tutoria, e para quem dá é só um clique de distância.
-  // No "ver como" o recorte é sempre o da tutora, que é o ponto do preview.
+  // Quem administra abre no resumo do time, sempre. A leitura de tutora dela
+  // mesma saiu da barra: quem administra e dá tutoria olha a própria carteira
+  // pela lista de mentoradas, como olha a de qualquer outra.
   const daCasa = sessao.real.is_admin && !sessao.verComo;
-  const comoTutora = como === 'tutora' && Boolean(sessao.tutora.notion_tutora_page_id);
-  const tutoraId = daCasa && !comoTutora ? null : sessao.tutora.notion_tutora_page_id || null;
+  const tutoraId = daCasa ? null : sessao.tutora.notion_tutora_page_id || null;
 
   // Quem não dá tutoria vê o time, e aí precisa da lista de tutoras para
   // dizer quem fez o quê.
-  let perfil, sessoes, proximas, mentoradas, tutoras;
+  let perfil, sessoes, proximas, mentoradas, tutoras, panorama;
   try {
-    [perfil, sessoes, proximas, mentoradas, tutoras] = await Promise.all([
+    [perfil, sessoes, proximas, mentoradas, tutoras, panorama] = await Promise.all([
       perfilDaTutora(tutoraId),
       sessoesDaTutora(tutoraId),
       proximasDaTutora(tutoraId),
@@ -43,6 +44,11 @@ export default async function InicioPage({
       // mentorada de cada sessão.
       carteiraDaTutora().catch(() => []),
       tutoraId ? Promise.resolve([]) : tutorasDoHub().catch(() => []),
+      // O que falta agendar e quem não tem linha nenhuma: é o resumo do time,
+      // então só quem vê o time paga a leitura.
+      tutoraId
+        ? Promise.resolve({ aAgendar: [], comAlgumaLinha: [] })
+        : panoramaDasTutorias().catch(() => ({ aAgendar: [], comAlgumaLinha: [] })),
     ]);
   } catch (erro) {
     return <AvisoNotion erro={erro} detalhar={sessao.real.is_admin} />;
@@ -116,13 +122,25 @@ export default async function InicioPage({
   const nomes = new Map(mentoradas.map((m) => [normalizarId(m.id), m]));
   // Sessão sem mentorada não é tutoria de ninguém (as da própria Fernanda, por
   // exemplo): fica de fora da agenda da tutora.
+  // Quem dá a tutoria, pelo id da página dela na base Tutoras.
+  const doTime = new Map(tutoras.map((t) => [normalizarId(t.id), t]));
+  const quemDa = (ids: string[]) => ids.map((id) => doTime.get(normalizarId(id))).find(Boolean) ?? null;
+
   const comMentorada = proximas
     .filter((t) => t.mentoradaIds.length > 0)
     .map((t) => {
       const dela = t.mentoradaIds.map((id) => nomes.get(normalizarId(id))).find(Boolean);
       // O retrato dela vem junto: a tutora reconhece a mentorada pelo rosto
       // antes de ler o nome, e é o mesmo retrato da lista ao lado.
-      return { ...t, mentorada: dela?.nome ?? '', mentoradaId: dela?.id ?? null, foto: dela?.foto ?? null };
+      const quem = quemDa(t.tutoraIds);
+      return {
+        ...t,
+        mentorada: dela?.nome ?? '',
+        mentoradaId: dela?.id ?? null,
+        foto: dela?.foto ?? null,
+        tutora: quem?.nome ?? '',
+        fotoDaTutora: quem?.foto ?? quem?.fotoDeReserva ?? null,
+      };
     });
 
   // Sessão cuja data já passou e que ninguém fechou não é "próxima": ela sai da
@@ -131,7 +149,10 @@ export default async function InicioPage({
   // marcado: o que falta agendar fica na página da mentorada, não aqui.
   const hoje = hojeEmSaoPaulo();
   const passouDaData = comMentorada.filter((t) => t.data !== null && t.data.slice(0, 10) < hoje);
-  const agenda = comMentorada.filter((t) => t.data === null || t.data.slice(0, 10) >= hoje).slice(0, 6);
+  const daquiParaFrente = comMentorada.filter((t) => t.data === null || t.data.slice(0, 10) >= hoje);
+  // No resumo do time a lista é de tutoria mesmo. Check-in, planejamento e
+  // call SOS são encontros do time, mas não é deles que esta tela fala.
+  const agenda = (tutoraId ? daquiParaFrente : daquiParaFrente.filter((t) => ehTutoria(t.tipo))).slice(0, 8);
 
   // O ranking do time: quem atendeu quanto no ano, e o que já está marcado.
   const porTutora = tutoraId
@@ -151,6 +172,42 @@ export default async function InicioPage({
         .sort((a, b) => b.feitas - a.feitas || b.marcadas - a.marcadas);
 
   const maior = porTutora[0]?.feitas ?? 0;
+
+  // ---------- O que falta fazer, que é o resumo do time ----------
+
+  // Sem mês previsto no controle não dá para dizer quando: a linha existe, mas
+  // não é tarefa de ninguém esta semana. A lista de verdade é a que tem mês.
+  const aAgendar = panorama.aAgendar.map((t) => {
+    const dela = t.mentoradaIds.map((id) => nomes.get(normalizarId(id))).find(Boolean);
+    const quem = quemDa(t.tutoraIds);
+    return {
+      ...t,
+      mentorada: dela?.nome ?? '',
+      foto: dela?.foto ?? null,
+      tutora: quem?.nome ?? '',
+    };
+  });
+
+  const mesDeHoje = Number(hoje.slice(5, 7));
+  const seguinte = mesDeHoje === 12 ? 1 : mesDeHoje + 1;
+  // O resto do ano fica em uma linha de contagem: a tela é do que vem agora.
+  const maisAdiante = MESES_DO_ANO.map((nome, i) => ({ nome, numero: i + 1 }))
+    .filter((m) => m.numero !== mesDeHoje && m.numero !== seguinte)
+    .map((m) => ({ ...m, total: aAgendar.filter((t) => t.numeroDoMes === m.numero).length }))
+    .filter((m) => m.total > 0);
+
+  // Quem não tem tutoria marcada daqui para a frente. Check-in marcado não
+  // conta: a pergunta é sobre tutoria.
+  const comTutoriaMarcada = new Set(
+    daquiParaFrente
+      .filter((t) => ehTutoria(t.tipo) && t.data !== null)
+      .flatMap((t) => t.mentoradaIds.map(normalizarId)),
+  );
+  const semMarcado = mentoradas.filter((m) => !comTutoriaMarcada.has(normalizarId(m.id)));
+
+  // E quem não tem linha nenhuma no controle, que é furo de cadastro.
+  const comLinha = new Set(panorama.comAlgumaLinha.map(normalizarId));
+  const semLinha = mentoradas.filter((m) => !comLinha.has(normalizarId(m.id)));
 
   return (
     <div>
@@ -206,19 +263,31 @@ export default async function InicioPage({
         </Secao>
       ) : null}
 
-      <Secao titulo={tutoraId ? 'Suas próximas tutorias' : 'Próximas tutorias do time'}>
+      <Secao
+        titulo={tutoraId ? 'Suas próximas tutorias' : 'Próximas tutorias do time'}
+        nota={tutoraId ? undefined : 'Só tutoria: check-in, planejamento e call SOS ficam de fora.'}
+      >
         {agenda.length === 0 ? (
           <Vazio>Nada agendado por enquanto.</Vazio>
         ) : (
           <ul className="divide-y divide-borda overflow-hidden rounded-xl border border-borda bg-superficie">
             {agenda.map((t) => (
-              <li key={t.id}>
-                <Agendada tutoria={t} />
-              </li>
+              <li key={t.id}>{tutoraId ? <Agendada tutoria={t} /> : <Proxima tutoria={t} />}</li>
             ))}
           </ul>
         )}
       </Secao>
+
+      {tutoraId === null ? (
+        <ResumoDoTime
+          aAgendar={aAgendar}
+          mesDeHoje={mesDeHoje}
+          seguinte={seguinte}
+          maisAdiante={maisAdiante}
+          semMarcado={semMarcado.map((m) => ({ id: m.id, nome: m.nome, foto: m.foto }))}
+          semLinha={semLinha.map((m) => m.nome)}
+        />
+      ) : null}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="rotulo text-[13px] text-texto-suave">{tutoraId ? 'Seu ano' : 'O ano do time'}</h2>
@@ -290,6 +359,7 @@ export default async function InicioPage({
         </Secao>
       ) : null}
 
+      {tutoraId === null ? null : (
       <Secao titulo="Tutorias realizadas por mês" nota="Cada barra abre por mentoria.">
         {meses.length === 0 ? (
           <Vazio>
@@ -301,9 +371,40 @@ export default async function InicioPage({
           <GraficoMeses meses={cronologico} tipo="volume" mentorias={mentorias} />
         )}
       </Secao>
+      )}
     </div>
   );
 }
+
+/** Uma tutoria do time que já tem dia: quando, com quem e quem vai dar. */
+function Proxima({
+  tutoria,
+}: {
+  tutoria: { data: string | null; mentorada: string; foto: string | null; tutora: string; sessao: string };
+}) {
+  return (
+    <span className="flex items-center gap-3 px-5 py-3">
+      <span className="w-24 shrink-0 text-sm tabular-nums">
+        {tutoria.data ? tutoria.data.slice(0, 10).split('-').reverse().join('/') : 'sem data'}
+      </span>
+      <Retrato nome={tutoria.mentorada} foto={tutoria.foto} tamanho="size-7" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{tutoria.mentorada}</span>
+        <span className="block text-xs text-texto-suave">{tutoria.sessao}</span>
+      </span>
+      <span className={`shrink-0 text-sm ${tutoria.tutora ? '' : 'text-parado'}`}>
+        {tutoria.tutora || 'sem tutora'}
+      </span>
+    </span>
+  );
+}
+
+/** Tutoria mesmo, e não check-in, planejamento ou call SOS. */
+function ehTutoria(tipo: string): boolean {
+  return tipo.trim().toLowerCase() === 'tutoria';
+}
+
+
 
 function Numero({
   rotulo,
@@ -330,30 +431,11 @@ function Numero({
   );
 }
 
-function Secao({ titulo, nota, children }: { titulo: string; nota?: string; children: React.ReactNode }) {
-  return (
-    <section className="mb-10">
-      <h2 className="rotulo mb-1 text-[12px] text-texto-suave">{titulo}</h2>
-      {nota ? <p className="mb-3 text-xs text-texto-suave">{nota}</p> : null}
-      {!nota ? <div className="mb-3" /> : null}
-      {children}
-    </section>
-  );
-}
-
 /** "2026-10" -> "out/26", para caber no rótulo de um número. */
 function rotuloCurtoDoMes(chave: string): string {
   const [ano, mes] = chave.split('-');
   const nomes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   return `${nomes[Number(mes) - 1] ?? mes}/${ano.slice(2)}`;
-}
-
-function Vazio({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="rounded-xl border border-dashed border-borda px-4 py-6 text-center text-sm text-texto-suave">
-      {children}
-    </p>
-  );
 }
 
 /** Uma sessão que ainda vai acontecer: quando, com quem e o que é. */

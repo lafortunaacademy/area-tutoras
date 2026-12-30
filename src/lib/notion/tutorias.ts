@@ -43,6 +43,29 @@ export type TutoriaAgendada = {
   tutoraIds: string[];
   tema: string;
   mentoria: string;
+  /** Planejamento, Criação, Check-in, Call SOS, Tutoria. */
+  tipo: string;
+};
+
+/**
+ * O que está previsto e ainda não tem dia marcado.
+ *
+ * "A realizar" e "Agendar" são a régua do ciclo: a base inteira tem mais de
+ * quatrocentas dessas, que é o contrato de todas as clientes do ano, não
+ * trabalho de agora. O que vira trabalho é a que tem mês previsto escrito, e
+ * é só essa que esta lista traz.
+ */
+export type TutoriaAAgendar = {
+  id: string;
+  sessao: string;
+  tipo: string;
+  /** "1 | Janeiro" como está no controle. */
+  mes: string;
+  /** 1 a 12, para ordenar e comparar com o mês de hoje. */
+  numeroDoMes: number;
+  ciclo: string;
+  mentoradaIds: string[];
+  tutoraIds: string[];
 };
 
 /** Todas as sessões realizadas, cruas. Uma consulta por requisição. */
@@ -211,11 +234,64 @@ const agendadasGuardadas = guardado(
         tutoraIds: relationIds(p, TUTORIA.tutoras),
         tema: texto(p, TUTORIA.tema),
         mentoria: mentoriaDa(p, mentorias),
+        tipo: texto(p, TUTORIA.tipo),
       }))
       .sort((a, b) => (a.data ?? '9999').localeCompare(b.data ?? '9999'));
   },
   SESSOES,
 );
+
+/**
+ * O que ainda falta agendar, com mês previsto escrito no controle.
+ *
+ * Sem mês não dá para dizer quando: a linha existe, mas não é tarefa de
+ * ninguém esta semana. "Não Realizado" também fica de fora — aconteceu de não
+ * acontecer, e remarcar é decisão da equipe, não pendência automática.
+ */
+export type PanoramaDasTutorias = {
+  aAgendar: TutoriaAAgendar[];
+  /** Mentoradas com alguma linha na base, em qualquer status. */
+  comAlgumaLinha: string[];
+};
+
+/** Os dois status de quem ainda não marcou dia. */
+const A_AGENDAR = ['A realizar', 'Agendar'];
+
+const panoramaGuardado = guardado(
+  'tutorias-panorama',
+  async (): Promise<PanoramaDasTutorias> => {
+    const dbId = await resolverDatabaseId('tutorias');
+    const linhas = await queryDatabase(dbId, { limite: 3000 });
+
+    const aAgendar = linhas
+      .filter((p) => A_AGENDAR.includes(texto(p, TUTORIA.status)))
+      .map((p) => {
+        const mes = texto(p, TUTORIA.mesPrevisto);
+        return {
+          id: p.id,
+          sessao: texto(p, TUTORIA.sessao),
+          tipo: texto(p, TUTORIA.tipo),
+          mes,
+          numeroDoMes: Number(mes.split('|')[0]?.trim()) || 0,
+          ciclo: texto(p, TUTORIA.ciclo),
+          mentoradaIds: relationIds(p, TUTORIA.mentorada),
+          tutoraIds: relationIds(p, TUTORIA.tutoras),
+        };
+      })
+      .filter((t) => t.numeroDoMes > 0)
+      .sort((a, b) => a.numeroDoMes - b.numeroDoMes || a.sessao.localeCompare(b.sessao, 'pt-BR'));
+
+    return {
+      aAgendar,
+      comAlgumaLinha: [...new Set(linhas.flatMap((p) => relationIds(p, TUTORIA.mentorada)))],
+    };
+  },
+  SESSOES,
+);
+
+export async function panoramaDasTutorias(): Promise<PanoramaDasTutorias> {
+  return panoramaGuardado();
+}
 
 export async function proximasDaTutora(tutoraPageId: string | null): Promise<TutoriaAgendada[]> {
   const todas = await agendadasGuardadas();

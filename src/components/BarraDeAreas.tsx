@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { rolarAte } from '@/lib/ancora';
 import type { NomeDeIcone, SecaoMenu } from '@/lib/secoesDaArea';
 import { GraduationCap, Home, Map, Route, Search, Settings, Sparkles, Star, Users } from 'lucide-react';
@@ -82,7 +82,6 @@ export function BarraDeAreas({
   fotoId,
   foto,
   comAreas = true,
-  tambemTutora = false,
   atalho = null,
   secoes = [],
   mentoradas = [],
@@ -101,7 +100,6 @@ export function BarraDeAreas({
    */
   inicioHref?: string;
   /** Administra e também dá tutoria: pode alternar entre o time e o recorte dela. */
-  tambemTutora?: boolean;
   /**
    * A porta para a outra área, de quem é das duas.
    *
@@ -128,11 +126,7 @@ export function BarraDeAreas({
   secoesDaMentorada?: SecaoMenu[];
 }) {
   const caminho = usePathname();
-  const busca2 = useSearchParams();
   const [busca, setBusca] = useState('');
-
-  // Quem administra e dá tutoria vê as duas leituras da área: o time e a dela.
-  const noRecorteDela = busca2.get('como') === 'tutora';
 
   // São 44 nomes: sem filtro, achar alguém vira rolagem e paciência.
   const visiveis = useMemo(() => {
@@ -264,21 +258,11 @@ export function BarraDeAreas({
 
     // O que a área tem dentro mora dentro dela, recuado, e só na área aberta:
     // um bloco "Nesta área" à parte repetia o que a lista de cima já diz.
-    if (ehArea && aqui && (secoes.length > 0 || (a.base === '/painel' && tambemTutora))) {
+    if (ehArea && aqui && secoes.length > 0) {
       return (
         <div key={a.base} className="flex flex-col">
           {link}
-          <div className="mt-1 flex flex-col gap-0.5">
-            {a.base === '/painel' && tambemTutora ? (
-              <Link
-                href={noRecorteDela ? '/painel/inicio' : '/painel/inicio?como=tutora'}
-                className="block rounded-lg px-2.5 py-1 text-[12px] leading-snug opacity-60 transition hover:bg-marca-contraste/10 hover:opacity-100"
-              >
-                {noRecorteDela ? 'Ver o time' : 'Ver como tutora'}
-              </Link>
-            ) : null}
-            {secoes.map((sec) => item(sec, false))}
-          </div>
+          <div className="mt-1 flex flex-col gap-0.5">{secoes.map((sec) => item(sec, false))}</div>
         </div>
       );
     }
