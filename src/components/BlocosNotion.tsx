@@ -281,6 +281,17 @@ function Marca({ sim }: { sim: boolean }) {
 const ENDERECO = /https?:\/\/[^\s<>()\[\]"']+/g;
 
 /**
+ * O parágrafo que não é texto nenhum, só um endereço colado.
+ *
+ * Ele vale como link e não como texto: ninguém lê um endereço do Google Docs,
+ * e dentro de um campo de escrever ele nem dá para clicar.
+ */
+export function soUmLink(texto: string): string | null {
+  const t = texto.trim();
+  return /^https?:\/\/\S+$/.test(t) ? t : null;
+}
+
+/**
  * O texto de um bloco, com endereço solto virando link curto.
  *
  * Um vídeo colado numa sessão chega como o endereço inteiro, e um endereço do
@@ -289,6 +300,7 @@ const ENDERECO = /https?:\/\/[^\s<>()\[\]"']+/g;
  * link"; o endereço continua no link e no `title`, para quem quiser copiar.
  */
 function Escrito({ texto }: { texto: string }) {
+  const rotulo = useContext(RotuloDeArquivo);
   const partes: React.ReactNode[] = [];
   let fim = 0;
   for (const achado of texto.matchAll(ENDERECO)) {
@@ -303,7 +315,7 @@ function Escrito({ texto }: { texto: string }) {
         title={achado[0]}
         className="text-marca underline underline-offset-2"
       >
-        Abrir link
+        {rotulo ?? 'Abrir link'}
       </a>,
     );
     fim = inicio + achado[0].length;

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Check, Loader2, Paperclip, Plus } from 'lucide-react';
 import type { BlocoSimples } from '@/lib/notion/blocks';
-import { BlocosNotion } from '@/components/BlocosNotion';
+import { BlocosNotion, soUmLink } from '@/components/BlocosNotion';
 
 type Anexar = (calloutId: string, arquivo: File) => Promise<BlocoSimples | 'grande' | null>;
 
@@ -142,6 +142,9 @@ function Bloco({
             <Opcao key={f.id} bloco={f} salvar={salvar} />
           ) : f.tipo === 'table' ? (
             <Tabela key={f.id} tabela={f} salvar={salvar} />
+          ) : f.tipo === 'paragraph' && soUmLink(f.texto) ? (
+            // Só um endereço colado: vale como link, não como campo de escrever.
+            <BlocosNotion key={f.id} blocos={[f]} />
           ) : f.tipo === 'paragraph' && !ehPergunta(f.texto) ? (
             <Resposta key={f.id} blocoId={f.id} inicial={f.texto} salvar={salvar} />
           ) : f.tipo === 'child_page' && pagina ? (
