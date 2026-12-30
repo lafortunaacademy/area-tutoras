@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Camera, Check, Eye, Loader2, Plus, X } from 'lucide-react';
 import { Retrato } from '@/components/Retrato';
@@ -505,6 +505,7 @@ function Liberar({ pessoa }: { pessoa: Pessoa }) {
   // lista de trinta e cinco nomes é uma mensagem na caixa de uma cliente, e
   // não há como buscá-la de volta: por isso o segundo clique.
   const [confirmando, setConfirmando] = useState(false);
+  const formulario = useRef<HTMLFormElement>(null);
   const router = useRouter();
   useEffect(() => {
     if (estado.ok) router.refresh();
@@ -513,7 +514,7 @@ function Liberar({ pessoa }: { pessoa: Pessoa }) {
   const pronta = pessoa.area === 'pronta';
 
   return (
-    <form action={acao} className="flex shrink-0 items-center gap-2">
+    <form ref={formulario} action={acao} className="flex shrink-0 items-center gap-2">
       <input type="hidden" name="mentoradaId" value={pessoa.mentoradaId ?? ''} />
       <input type="hidden" name="email" value={pessoa.email} />
       {/* O motivo por escrito: "não deu" obrigava a passar o mouse para saber. */}
@@ -527,9 +528,16 @@ function Liberar({ pessoa }: { pessoa: Pessoa }) {
           deixa
         </button>
       ) : null}
+      {/* O botão nunca vira 'submit'.
+          Quando ele trocava de tipo no próprio clique, o primeiro clique já
+          enviava: o React troca o tipo antes de o navegador decidir o que o
+          clique faz, e o navegador via "enviar" onde o olho via "Liberar".
+          Era um e-mail na caixa da cliente com um clique só, justamente o que
+          a confirmação existe para impedir. Agora o envio é pedido aqui
+          dentro, e só no segundo clique. */}
       <button
-        type={confirmando ? 'submit' : 'button'}
-        onClick={confirmando ? undefined : () => setConfirmando(true)}
+        type="button"
+        onClick={() => (confirmando ? formulario.current?.requestSubmit() : setConfirmando(true))}
         disabled={enviando || !pronta}
         title={
           !pronta
