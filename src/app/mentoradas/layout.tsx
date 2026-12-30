@@ -34,6 +34,12 @@ export default async function MentoradasLayout({ children }: { children: React.R
   // A mentorada só enxerga a própria página; o administrativo, todas.
   const mentoradas = visitante.admin ? todas : todas.filter((m) => m.id === visitante.mentoradaId);
 
+  // A volta, para quem é tutora e cliente: ela chegou aqui pelo app do time.
+  const atalho =
+    sessao && !sessao.real.is_admin
+      ? { href: '/painel/inicio', rotulo: 'Área de tutoras', icone: 'tutoras' as const }
+      : null;
+
   // O produto manda no nome das partes: quem não tem tutoria lê "Sessões" e
   // não "Sessões e tutorias"; na Consultoria, "mentoria" vira "consultoria".
   //
@@ -108,6 +114,7 @@ export default async function MentoradasLayout({ children }: { children: React.R
         // mesmo que o time vê na lista, e agora é ela quem o troca.
         foto={dela?.foto ?? sessao?.real.foto}
         comAreas={visitante.admin}
+        atalho={atalho}
         secoes={
           visitante.admin
             ? ([
@@ -159,7 +166,7 @@ export default async function MentoradasLayout({ children }: { children: React.R
         {/* Com a barra à esquerda o cabeçalho vira repetição; ele volta só
             onde a barra não cabe. */}
         <div className="lg:hidden">
-          <Cabecalho visitante={visitante} area="mentoradas" />
+          <Cabecalho visitante={visitante} area="mentoradas" atalho={atalho} />
         </div>
 
         <div className="mx-auto flex w-full max-w-6xl px-4 py-8 sm:px-6">

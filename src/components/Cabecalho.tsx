@@ -25,11 +25,19 @@ export function Cabecalho({
   sessao,
   visitante,
   area,
+  atalho,
 }: {
   sessao?: Sessao;
   /** Quem entrou na área das mentoradas, quando não é uma tutora. */
   visitante?: Visitante;
   area: Area;
+  /**
+   * A outra área de quem é tutora e cliente ao mesmo tempo.
+   *
+   * No celular a barra lateral não cabe, e sem isto a pessoa ficaria presa na
+   * área em que entrou.
+   */
+  atalho?: { href: string; rotulo: string } | null;
 }) {
   const atual = AREAS.find((a) => a.chave === area)!;
   // Na área das tutoras, durante um "ver como", o nome é o de quem está sendo vista.
@@ -80,6 +88,15 @@ export function Cabecalho({
                 </Link>
               ))}
             </nav>
+          ) : null}
+
+          {!admin && atalho ? (
+            <Link
+              href={atalho.href}
+              className="min-w-0 truncate rounded-lg border border-borda px-2.5 py-1 text-[12px] whitespace-nowrap text-texto-suave transition hover:border-marca hover:text-marca lg:hidden"
+            >
+              {atalho.rotulo}
+            </Link>
           ) : null}
         </div>
 

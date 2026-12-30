@@ -76,8 +76,9 @@ export async function liberarAcesso(_anterior: EstadoAcesso, form: FormData): Pr
   if (!mentorada) return { erro: 'Mentorada não encontrada.' };
 
   const db = supabaseAdmin();
-  const { data: tutora } = await db.from('tutoras').select('id').eq('email', email).maybeSingle();
-  if (tutora) return { erro: 'Esse e-mail já é de uma tutora.' };
+  // Tutora pode ser cliente também, com o mesmo e-mail: ela dá tutoria para
+  // umas e contratou a mentoria para si. As duas listas são independentes, e
+  // é o endereço que diz qual área abre.
 
   const { data: existente } = await db.from('mentoradas_acesso').select('notion_page_id').eq('email', email).maybeSingle();
   if (existente && normalizarId(existente.notion_page_id) !== mentoradaId) {
@@ -225,9 +226,6 @@ export async function liberarAcessoTutora(_anterior: EstadoAcesso, form: FormDat
   }
 
   const db = supabaseAdmin();
-  const { data: cliente } = await db.from('mentoradas_acesso').select('id').eq('email', email).maybeSingle();
-  if (cliente) return { erro: 'Esse e-mail já é de uma cliente.' };
-
   // `upsert` por e-mail: só as colunas enviadas mudam, então quem já era admin
   // continua sendo.
   const { error } = await db.from('tutoras').upsert(

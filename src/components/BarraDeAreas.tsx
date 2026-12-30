@@ -63,12 +63,27 @@ export type ItemDaBarra = {
   filhos?: SecaoMenu[];
 };
 
+/** A porta para a outra área de quem é tutora e cliente ao mesmo tempo. */
+function Atalho({ href, rotulo, icone }: { href: string; rotulo: string; icone: NomeDeIcone }) {
+  const Icone = ICONES[icone];
+  return (
+    <Link
+      href={href}
+      className="flex items-center gap-2.5 rounded-xl px-3 py-2 opacity-70 transition hover:bg-marca-contraste/10 hover:opacity-100"
+    >
+      <Icone aria-hidden size={16} strokeWidth={1.8} className="shrink-0" />
+      <span className="min-w-0 text-[14px] leading-snug">{rotulo}</span>
+    </Link>
+  );
+}
+
 export function BarraDeAreas({
   nome,
   fotoId,
   foto,
   comAreas = true,
   tambemTutora = false,
+  atalho = null,
   secoes = [],
   mentoradas = [],
   base = '/painel',
@@ -87,6 +102,13 @@ export function BarraDeAreas({
   inicioHref?: string;
   /** Administra e também dá tutoria: pode alternar entre o time e o recorte dela. */
   tambemTutora?: boolean;
+  /**
+   * A porta para a outra área, de quem é das duas.
+   *
+   * Uma tutora pode ser cliente também, e aí ela tem duas áreas com o mesmo
+   * e-mail. Sem este atalho, ir de uma para a outra seria decorar endereço.
+   */
+  atalho?: { href: string; rotulo: string; icone: NomeDeIcone } | null;
   /** As três áreas do sistema. Só quem administra anda entre elas. */
   comAreas?: boolean;
   /** O que a área atual tem dentro (Início, Mentoradas…), abaixo das áreas. */
@@ -336,6 +358,8 @@ export function BarraDeAreas({
             {AREAS.map((a) => item(a, true))}
           </>
         ) : null}
+
+        {atalho ? <Atalho {...atalho} /> : null}
 
         {!comAreas && secoes.length > 0 ? (
           // `min-h-0 flex-1` daqui até a lista: é essa corrente que faz ela

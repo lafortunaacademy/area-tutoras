@@ -175,7 +175,13 @@ export type Visitante = {
 export async function getVisitante(): Promise<Visitante | null> {
   const sessao = await getSessao();
   if (sessao) {
-    if (!sessao.real.is_admin) return null;
+    // Tutora que também é cliente: ela entra pelo app do time e tem área
+    // própria aqui. Sem isto, a porta ficava fechada justamente para quem já
+    // está logada, e a área dela só abriria saindo da conta.
+    if (!sessao.real.is_admin) {
+      const dela = await getAcessoMentorada();
+      return dela ? { nome: dela.nome, admin: false, mentoradaId: dela.notion_page_id } : null;
+    }
 
     // "Ver como" uma cliente: a tela inteira passa a ser a dela, inclusive o
     // que ela não vê. A assinatura do cookie é conferida como a das tutoras.

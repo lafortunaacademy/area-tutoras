@@ -20,7 +20,7 @@ import { nomesDasTutoras } from './tutora';
 import { lerBlocos, type BlocoSimples } from './blocks';
 import { especialidadesDasTutoras } from './hub';
 import { comAsBasesDeDentro } from './pilares';
-import { guardado, SESSOES } from './cache';
+import { guardado, guardadoPor, SESSOES } from './cache';
 
 /**
  * As sessões da mentorada, da base "Acompanhamento de clientes" — a mesma do
@@ -357,6 +357,22 @@ function compararNomes(a: string, b: string): number {
  * Conteúdo de uma sessão. `null` se o ID não for de uma sessão desta mentorada
  * (os dois IDs vêm do navegador).
  */
+/**
+ * Os blocos de dentro da sessão, guardados enquanto a página não mudar.
+ *
+ * Abrir um cartão é uma ida ao Notion para cada caixa de dentro: numa tutoria
+ * cheia foram dez, e a mais lenta sozinha passou de um segundo. A chave leva o
+ * `last_edited_time` da página junto do id, então, enquanto ninguém mexer na
+ * sessão, abrir de novo não paga nada; qualquer edição, aqui ou no controle,
+ * muda a chave e a leitura vem inteira. Os dois minutos são o teto, para o
+ * caso de o Notion não carimbar a página numa edição lá dentro.
+ */
+const blocosGuardados = guardadoPor(
+  'sessao-blocos',
+  (chave: string) => lerBlocos(chave.split('@')[0], 2),
+  SESSOES,
+);
+
 export async function conteudoDaSessao(
   mentoradaId: string,
   sessaoId: string,
@@ -372,7 +388,10 @@ export async function conteudoDaSessao(
   // (Terapêutica, Investimentos, Produto…), então o app mostra o que houver lá.
   // Dois níveis bastam (callout -> resposta; as linhas da tabela vêm sempre) e
   // cada nível a mais é uma rodada de idas ao Notion — a sessão abria devagar.
-  return { sessao: paraSessao(pagina, nomes, cores), blocos: await lerBlocos(pagina.id, 2) };
+  return {
+    sessao: paraSessao(pagina, nomes, cores),
+    blocos: await blocosGuardados(`${pagina.id}@${pagina.last_edited_time}`),
+  };
 }
 
 export type Placar = { nome: string; total: number }[];

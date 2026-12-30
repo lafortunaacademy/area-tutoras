@@ -516,11 +516,8 @@ function Liberar({ pessoa }: { pessoa: Pessoa }) {
     <form action={acao} className="flex shrink-0 items-center gap-2">
       <input type="hidden" name="mentoradaId" value={pessoa.mentoradaId ?? ''} />
       <input type="hidden" name="email" value={pessoa.email} />
-      {estado.erro ? (
-        <span className="text-[12px] text-parado" title={estado.erro}>
-          não deu
-        </span>
-      ) : null}
+      {/* O motivo por escrito: "não deu" obrigava a passar o mouse para saber. */}
+      {estado.erro ? <span className="max-w-44 text-[12px] text-parado">{estado.erro}</span> : null}
       {confirmando ? (
         <button
           type="button"

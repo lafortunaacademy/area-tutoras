@@ -129,6 +129,9 @@ export function ListaDeSessoes({
               <button
                 type="button"
                 onClick={() => setAberta(s)}
+                // No celular não há passar o mouse: o toque começa a busca
+                // antes do clique virar abertura, e o cartão abre adiantado.
+                onPointerDown={() => void buscarSessao(s.id, mentoradaId).catch(() => {})}
                 className="flex w-full items-start gap-3 px-4 py-3 text-left transition active:bg-fundo"
               >
                 <span className="min-w-0 flex-1 space-y-1.5">
