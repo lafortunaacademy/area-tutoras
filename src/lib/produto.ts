@@ -67,9 +67,11 @@ export function produtoDaCliente(nome: string): Produto {
  * O HUB em si continua no menu de todas. Para quem não o tem, ele é convite, e
  * a página é a mesma.
  *
- * Produto desconhecido ou sem vínculo cai no 'outro', e aí o HUB aparece: é o
- * que a área sempre mostrou, e esconder uma parte por falta de cadastro seria
- * pior do que mostrar demais.
+ * Produto desconhecido ou sem vínculo cai no 'outro', e aí o HUB aparece. Isso
+ * já não chega à cliente: desde dez/2026, quem está sem produto ligado não
+ * pode ser liberada no administrativo, justamente para ninguém ver a área de
+ * um programa que não comprou. O 'outro' sobrevive para a equipe, que abre a
+ * área de qualquer uma para conferir.
  */
 export const temHub = (produto: Produto): boolean =>
   produto !== 'partner-advisor' && produto !== 'consultoria';

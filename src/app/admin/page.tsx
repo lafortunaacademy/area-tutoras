@@ -136,12 +136,10 @@ export default async function AdminPage({
       escolhidos.map(async (c) => {
         const acesso = porEmail.get(c.email);
         const naArea = c.areaId ? porArea.get(normalizarId(c.areaId)) : undefined;
-        const programa = naArea
-          ? await produtoDaMentorada(naArea.mentoria, naArea.produtoIds).then(
-              (pr) => NOME_DO_PROGRAMA[pr],
-              () => '',
-            )
-          : '';
+        const produto = naArea
+          ? await produtoDaMentorada(naArea.mentoria, naArea.produtoIds).catch(() => null)
+          : null;
+        const programa = produto ? NOME_DO_PROGRAMA[produto] : '';
 
         return {
           id: acesso?.id ?? c.id,
@@ -151,7 +149,20 @@ export default async function AdminPage({
           foto: naArea?.foto ?? null,
           mentoradaId: c.areaId ?? undefined,
           cadastroId: c.id,
-          area: c.areaId ? estadoDaArea(c.areaId) : 'sem-area',
+          /*
+           * Sem produto ligado, não se libera.
+           *
+           * É o produto que decide o que a área mostra — o HUB, as calls, o
+           * mapa inteiro ou só o do dinheiro. Sem ele a área abriria tudo para
+           * todo mundo, que é o contrário do combinado. Então a cliente
+           * continua na lista, para dar para ver o que falta, mas no lugar do
+           * botão aparece o motivo.
+           */
+          area: !c.areaId
+            ? 'sem-area'
+            : estadoDaArea(c.areaId) === 'pronta' && (!produto || produto === 'outro')
+              ? 'sem-produto'
+              : estadoDaArea(c.areaId),
           ciclo: c.ciclo,
           corCiclo: c.ciclo ? (coresDeCiclo[c.ciclo] ?? 'default') : undefined,
           status: c.status,

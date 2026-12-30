@@ -34,7 +34,13 @@ const inicial: EstadoAcesso = {};
  * - `sem-area`: o cadastro existe no CRM e ainda não foi ligado a nenhuma
  *   área. É o caso de quem acabou de fechar contrato.
  */
-export type EstadoDaArea = 'pronta' | 'area-antiga' | 'sem-pagina' | 'desconhecido' | 'sem-area';
+export type EstadoDaArea =
+  | 'pronta'
+  | 'area-antiga'
+  | 'sem-pagina'
+  | 'desconhecido'
+  | 'sem-area'
+  | 'sem-produto';
 
 const PORQUE_NAO: Record<Exclude<EstadoDaArea, 'pronta'>, { texto: string; dica: string }> = {
   'area-antiga': {
@@ -52,6 +58,10 @@ const PORQUE_NAO: Record<Exclude<EstadoDaArea, 'pronta'>, { texto: string; dica:
   'sem-area': {
     texto: 'sem área no controle',
     dica: 'O cadastro dela ainda não foi ligado a uma área de membros. Ligue a área na linha dela no CRM e o acesso passa a poder ser liberado.',
+  },
+  'sem-produto': {
+    texto: 'sem produto no controle',
+    dica: 'A área dela está pronta, mas não diz qual programa ela comprou. É o produto que decide o que a área mostra: sem ele, ela não entra. Ligue o produto atual na área dela e o acesso passa a poder ser liberado.',
   },
 };
 
@@ -266,15 +276,16 @@ export function ListaDeAcessos({
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-borda text-left text-[12px] text-texto-suave">
-            <th className="px-5 py-2 font-normal">Nome</th>
+            {/* Nas clientes o status abre a linha: é por ele que ela é lida. */}
+            {doTime ? null : <th className="w-px px-5 py-2 font-normal whitespace-nowrap">Status</th>}
+            <th className={`${doTime ? 'px-5' : 'px-3'} py-2 font-normal`}>Nome</th>
             <th className="px-3 py-2 font-normal">E-mail</th>
             {doTime ? (
               <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Tipo de acesso</th>
             ) : (
               <>
-                <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Status</th>
-                <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Programa</th>
                 <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Ciclo</th>
+                <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Programa</th>
               </>
             )}
             <th className="w-px px-3 py-2 font-normal whitespace-nowrap">Acesso</th>
@@ -286,7 +297,13 @@ export function ListaDeAcessos({
         <tbody className="divide-y divide-borda/60">
           {pessoas.map((p) => (
             <tr key={p.id} className="transition-colors hover:bg-borda/20">
-              <td className="px-5 py-2">
+              {doTime ? null : (
+                <td className="px-5 py-2 text-[12px] whitespace-nowrap text-texto-suave">
+                  {p.status || '—'}
+                </td>
+              )}
+
+              <td className={`${doTime ? 'px-5' : 'px-3'} py-2`}>
                 <div className="flex items-center gap-3">
                   {doTime ? (
                     <FotoDoTime pessoa={p} />
@@ -307,12 +324,6 @@ export function ListaDeAcessos({
                 </td>
               ) : (
                 <>
-                  <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave">
-                    {p.status || '—'}
-                  </td>
-                  <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave">
-                    {p.programa || '—'}
-                  </td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     {p.ciclo ? (
                       <EtiquetaNotion texto={p.ciclo} cor={p.corCiclo ?? 'default'} />
@@ -321,6 +332,9 @@ export function ListaDeAcessos({
                         —
                       </span>
                     )}
+                  </td>
+                  <td className="px-3 py-2 text-[12px] whitespace-nowrap text-texto-suave">
+                    {p.programa || '—'}
                   </td>
                 </>
               )}
