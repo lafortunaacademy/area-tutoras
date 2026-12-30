@@ -2,7 +2,7 @@ import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { normalizarId, type Mentorada } from '@/lib/notion/carteira';
-import { identificar, type Dependencias, type AcessoDoApp } from './identidade';
+import { identificar, tokenDoCabecalho, type Dependencias, type AcessoDoApp } from './identidade';
 
 const dependencias: Dependencias = {
   async emailDoToken(jwt) {
@@ -48,6 +48,37 @@ export async function comMentorada(
     if (!mentorada) return json({ erro: 'nao_encontrada' }, 404);
 
     return await fn({ acesso, mentorada });
+  } catch (erro) {
+    console.error('[app/v1]', erro instanceof Error ? erro.message : erro);
+    return json({ erro: 'falhou' }, 502);
+  }
+}
+
+export type MentoraDoApp = { nome: string; notionPageId: string };
+
+/**
+ * Como `comMentorada`, para quem está em `tutoras`. A mentora também sai do
+ * e-mail que o token prova, nunca do pedido. Sem página no Notion não há o que
+ * mostrar: administrativo sem tutoria não entra por aqui.
+ */
+export async function comMentora(
+  request: NextRequest,
+  fn: (mentora: MentoraDoApp) => Promise<NextResponse>,
+): Promise<NextResponse> {
+  try {
+    const jwt = tokenDoCabecalho(request.headers.get('authorization'));
+    const email = jwt ? (await dependencias.emailDoToken(jwt))?.trim().toLowerCase() : null;
+    if (!email) return json({ erro: 'sem_acesso' }, 401);
+
+    const { data, error } = await supabaseAdmin()
+      .from('tutoras')
+      .select('nome, notion_tutora_page_id, ativa')
+      .eq('email', email)
+      .maybeSingle<{ nome: string; notion_tutora_page_id: string | null; ativa: boolean }>();
+    if (error) throw new Error('NAO_CONSEGUI_CONFERIR_O_ACESSO');
+    if (!data?.ativa || !data.notion_tutora_page_id) return json({ erro: 'sem_acesso' }, 401);
+
+    return await fn({ nome: data.nome, notionPageId: data.notion_tutora_page_id });
   } catch (erro) {
     console.error('[app/v1]', erro instanceof Error ? erro.message : erro);
     return json({ erro: 'falhou' }, 502);
