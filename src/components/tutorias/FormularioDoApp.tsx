@@ -143,27 +143,62 @@ function CampoTexto({ pergunta, inicial, ctx }: { pergunta: Pergunta; inicial: s
     setEstado('salvando');
     if (await salvar(ctx, pergunta.id, { texto })) {
       setSalvo(texto);
-      setEstado('salvo');
+      avisarQueSalvou();
     } else {
       setEstado('erro');
     }
   };
 
+  /** O "Salvo" aparece por um instante e sai: ele fica por cima do texto. */
+  const avisarQueSalvou = () => {
+    setEstado('salvo');
+    setTimeout(() => setEstado((e) => (e === 'salvo' ? 'parado' : e)), 2000);
+  };
+
+  /*
+   * O texto corre como no controle: um parágrafo atrás do outro, dentro do
+   * mesmo retângulo da seção. Um resumo colado lá vira muitos parágrafos, e
+   * cada um deles num quadro branco quebrava a leitura do texto inteiro.
+   *
+   * Cada parágrafo continua sendo um campo, porque é assim que ele volta para
+   * o controle, mas sem moldura e sem altura fixa. O <div> invisível atrás
+   * repete o texto e é ele que dá a altura: o campo cresce com o que se
+   * escreve, sem barra de rolagem e sem JavaScript. O espaço no fim segura a
+   * última linha quando ela está vazia.
+   *
+   * A moldura fica no campo vazio, que é onde a pessoa precisa ver que ali
+   * se escreve.
+   */
+  const vazio = !texto.trim();
+  const comum = 'col-start-1 row-start-1 whitespace-pre-wrap break-words px-2 py-1 text-sm leading-relaxed';
+
   return (
-    <div>
-      <textarea
-        value={texto}
-        onChange={(e) => {
-          setTexto(e.target.value);
-          if (estado !== 'salvando') setEstado('parado');
-        }}
-        onBlur={gravar}
-        rows={Math.min(8, Math.max(2, texto.split('\n').length + 1))}
-        className="w-full resize-y rounded-lg border border-borda bg-superficie px-3 py-2 text-sm outline-none transition focus:border-marca focus:ring-2 focus:ring-marca/20"
-      />
-      <p className="h-4 text-right text-[12px] text-texto-suave" aria-live="polite">
+    <div className="relative">
+      <div className="grid">
+        <div aria-hidden className={`${comum} invisible`}>
+          {texto + ' '}
+        </div>
+        <textarea
+          value={texto}
+          rows={1}
+          onChange={(e) => {
+            setTexto(e.target.value);
+            if (estado !== 'salvando') setEstado('parado');
+          }}
+          onBlur={gravar}
+          className={`${comum} w-full resize-none overflow-hidden rounded-md outline-none transition ${
+            vazio
+              ? 'min-h-16 border border-borda bg-superficie focus:border-marca focus:ring-2 focus:ring-marca/20'
+              : 'bg-transparent hover:bg-superficie/70 focus:bg-superficie focus:ring-1 focus:ring-marca/30'
+          }`}
+        />
+      </div>
+      <span
+        aria-live="polite"
+        className="pointer-events-none absolute bottom-0 right-1 rounded bg-superficie-2/90 px-1 text-[11px] text-texto-suave"
+      >
         {estado === 'salvando' ? 'Salvando…' : estado === 'salvo' ? 'Salvo' : estado === 'erro' ? <span className="text-parado">Não salvou. Saia do campo de novo para tentar.</span> : ''}
-      </p>
+      </span>
     </div>
   );
 }
