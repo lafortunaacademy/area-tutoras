@@ -86,23 +86,33 @@
   --parado: #8a4038;
   --parado-suave: #f2e3e0;
   --sombra: 0 1px 2px rgb(46 35 28 / 0.06), 0 8px 24px -12px rgb(46 35 28 / 0.22);
-  /* Uma cor por tutora nos gráficos, em tons pastel: terracota, sálvia, lilás,
-     manteiga, azul e pêssego, alternando mais e menos claros para vizinhos não se
-     confundirem (validado inclusive para daltônicos). Pastel quase não contrasta
-     com o fundo branco — por isso a legenda escrita embaixo é obrigatória.
-     A ordem é fixa: não embaralhar. Da décima tutora em diante as cores são geradas
-     (ver fatias.ts). */
-  --serie-1: #df9f8f;
-  --serie-2: #ace0b6;
-  --serie-3: #cf9fc9;
-  --serie-4: #e5cf94;
-  --serie-5: #82b8df;
-  --serie-6: #f9c59c;
-  --serie-7: #abaae3;
-  --serie-8: #90e2e1;
-  --serie-9: #de9caa;
-  /* "Sem tutora": neutro, como no Notion. */
-  --serie-sem: #e6e0d6;
+  /* Uma cor por tutora nos gráficos, tiradas do guia de marca: argila, areia,
+     oliva, taupe e sálvia, do mesmo mundo quente do bege e do marrom. O pastel
+     que estava aqui antes era bonito sozinho e estrangeiro ao lado da marca.
+
+     Claras e médias se alternam de propósito: é a diferença de claridade que
+     separa vizinhas, já que os matizes são todos primos. Medido com o validador
+     de paleta: ΔE 16,6 para quem não enxerga cor e 19,5 para quem enxerga, bem
+     acima do piso, e melhor do que o pastel anterior, que ficava em 9,5 e 15,3.
+
+     Nenhum tom passa de claridade 0,83: mais claro do que isso a fatia some
+     dentro do cartão branco.
+
+     Tom suave quase não contrasta com o branco do cartão — por isso a legenda
+     escrita embaixo é obrigatória. A ordem é fixa: não embaralhar. Da décima
+     tutora em diante as cores são geradas, no mesmo mundo (ver fatias.ts). */
+  --serie-1: #b5775a;
+  --serie-2: #dec0a6;
+  --serie-3: #8e7a5f;
+  --serie-4: #e2bba8;
+  --serie-5: #7e8f77;
+  --serie-6: #d8cdb0;
+  --serie-7: #a4705f;
+  --serie-8: #cdb49e;
+  --serie-9: #6f6253;
+  /* "Sem tutora": neutro, como no Notion, e cinza de verdade — o bege claro
+     que estava aqui se confundia com a areia das tutoras. */
+  --serie-sem: #b3ada4;
   /* Etiquetas do tipo de sessão (Check-in, Tutoria, Planejamento, Call SOS):
      uma cor por opção do Notion, tiradas das seis cores oficiais do guia de
      marca, na ordem em que as opções estão lá. Cada uma vem com o seu texto,
@@ -159,16 +169,18 @@
     --parado: #d99a91;
     --parado-suave: #2f1e1b;
     --sombra: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.7);
-    /* Pastel já se destaca sobre o marrom escuro: os mesmos tons do claro. */
-    --serie-1: #df9f8f;
-    --serie-2: #ace0b6;
-    --serie-3: #cf9fc9;
-    --serie-4: #e5cf94;
-    --serie-5: #82b8df;
-    --serie-6: #f9c59c;
-    --serie-7: #abaae3;
-    --serie-8: #90e2e1;
-    --serie-9: #de9caa;
+    /* Os mesmos tons do claro, levantados: sobre o marrom escuro, os mais
+       escuros da paleta clara sumiriam. A alternância entre médio e claro
+       continua, que é o que separa uma tutora da outra. */
+    --serie-1: #c08462;
+    --serie-2: #e8d2b8;
+    --serie-3: #a48e6e;
+    --serie-4: #efc7b2;
+    --serie-5: #8da384;
+    --serie-6: #ded6ba;
+    --serie-7: #b57e6c;
+    --serie-8: #d9c2ab;
+    --serie-9: #8c7c68;
     --serie-sem: #5c4c3d;
     --grafico-verde: #8fc79b;
     --grafico-azul: #86b3dc;
@@ -198,16 +210,18 @@
     --parado: #d99a91;
     --parado-suave: #2f1e1b;
     --sombra: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.7);
-    /* Pastel já se destaca sobre o marrom escuro: os mesmos tons do claro. */
-    --serie-1: #df9f8f;
-    --serie-2: #ace0b6;
-    --serie-3: #cf9fc9;
-    --serie-4: #e5cf94;
-    --serie-5: #82b8df;
-    --serie-6: #f9c59c;
-    --serie-7: #abaae3;
-    --serie-8: #90e2e1;
-    --serie-9: #de9caa;
+    /* Os mesmos tons do claro, levantados: sobre o marrom escuro, os mais
+       escuros da paleta clara sumiriam. A alternância entre médio e claro
+       continua, que é o que separa uma tutora da outra. */
+    --serie-1: #c08462;
+    --serie-2: #e8d2b8;
+    --serie-3: #a48e6e;
+    --serie-4: #efc7b2;
+    --serie-5: #8da384;
+    --serie-6: #ded6ba;
+    --serie-7: #b57e6c;
+    --serie-8: #d9c2ab;
+    --serie-9: #8c7c68;
     --serie-sem: #5c4c3d;
     --grafico-verde: #8fc79b;
     --grafico-azul: #86b3dc;

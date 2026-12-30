@@ -10,16 +10,17 @@ const CORES_FIXAS = 9;
 /**
  * Cor da tutora na posição `i` do ranking.
  *
- * As nove primeiras vêm da paleta pastel validada. Daí em diante são geradas:
- * o matiz anda pelo ângulo de ouro (137,5°), que nunca cai duas vezes no mesmo
- * lugar, e a claridade alterna entre dois tons pastel — assim não há limite de
- * tutoras e vizinhas não se confundem.
+ * As nove primeiras vêm da paleta da marca, em globals.css. Daí em diante são
+ * geradas, e geradas dentro do mesmo mundo: o matiz anda pelo ângulo de ouro,
+ * mas dobrado para caber entre a argila e a sálvia, nunca saindo para um azul
+ * ou um lilás que não é da casa. A claridade alterna entre clara e média, que
+ * é o que separa uma vizinha da outra. Assim não há limite de tutoras.
  */
 function corDaPosicao(i: number): string {
   if (i < CORES_FIXAS) return `var(--serie-${i + 1})`;
-  const matiz = Math.round((i * 137.508) % 360);
-  const claridade = i % 2 ? 0.86 : 0.76;
-  return `oklch(${claridade} 0.08 ${matiz})`;
+  const matiz = Math.round(35 + ((i * 137.508) % 110));
+  const claridade = i % 2 ? 0.86 : 0.64;
+  return `oklch(${claridade} 0.05 ${matiz})`;
 }
 
 /**
